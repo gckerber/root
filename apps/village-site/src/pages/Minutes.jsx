@@ -247,10 +247,6 @@ export default function Minutes() {
   const pastDocs   = filtered
     .filter((m) => new Date(m.meetingDate) <= now)
     .filter((m) => !hideDraftPast || m.approved)
-  // Scheduled meetings stay soonest-first even though the main list is newest-first
-  const futureDocs = filtered
-    .filter((m) => new Date(m.meetingDate) > now)
-    .sort((a, b) => new Date(a.meetingDate) - new Date(b.meetingDate))
 
   const yearTabs = [currentYear, currentYear - 1, currentYear - 2, 'all']
 
@@ -412,7 +408,7 @@ export default function Minutes() {
             </div>
           ))}
         </div>
-      ) : filtered.length === 0 ? (
+      ) : pastDocs.length === 0 ? (
         <div
           className="text-center text-slate-400 py-20"
           style={{ fontSize: '0.9375rem' }}
@@ -424,26 +420,6 @@ export default function Minutes() {
           {pastDocs.map((doc, i) => (
             <MinuteRow key={doc.id} doc={doc} altBg={i % 2 === 1} />
           ))}
-
-          {futureDocs.length > 0 && (
-            <>
-              {/* Divider between past and upcoming */}
-              <div
-                className="flex items-center gap-4 border-t border-[#f1f5f9]"
-                style={{ padding: '1rem var(--px)', backgroundColor: '#f8fafc' }}
-              >
-                <div className="flex-1 h-px bg-[#e2e8f0]" />
-                <span style={{ ...LABEL_STYLE, color: '#f59e0b', fontSize: '10px' }}>
-                  Upcoming — Not Yet Approved
-                </span>
-                <div className="flex-1 h-px bg-[#e2e8f0]" />
-              </div>
-
-              {futureDocs.map((doc, i) => (
-                <MinuteRow key={doc.id} doc={doc} altBg={i % 2 === 1} />
-              ))}
-            </>
-          )}
         </>
       )}
     </div>
