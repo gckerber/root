@@ -36,7 +36,7 @@ export default function Footer() {
               </div>
             </div>
           </div>
-          <div className="text-sm leading-[1.85] text-slate-500">
+          <div className="text-sm leading-[1.85] text-slate-300">
             <p>1 School St., P.O. Box 149</p>
             <p>Saint Louisville, OH 43071</p>
             <p className="mt-2">
@@ -44,13 +44,13 @@ export default function Footer() {
                 (740) 745-3401
               </a>
             </p>
-            <p className="text-slate-600 text-xs">Fax: (740) 745-1283</p>
+            <p className="text-slate-400 text-xs">Fax: (740) 745-1283</p>
           </div>
         </div>
 
         {/* Column 2 — Pages */}
         <div>
-          <div className="text-[10px] font-bold tracking-widest uppercase text-slate-500 mb-4">
+          <div className="text-[10px] font-bold tracking-widest uppercase text-slate-400 mb-4">
             Pages
           </div>
           <ul className="space-y-2">
@@ -58,7 +58,7 @@ export default function Footer() {
               <li key={to}>
                 <Link
                   to={to}
-                  className="text-slate-500 text-sm hover:text-white transition-colors"
+                  className="text-slate-200 text-sm hover:text-white transition-colors"
                 >
                   {label}
                 </Link>
@@ -69,13 +69,13 @@ export default function Footer() {
 
         {/* Column 3 — Emergency */}
         <div>
-          <div className="text-[10px] font-bold tracking-widest uppercase text-slate-500 mb-4">
+          <div className="text-[10px] font-bold tracking-widest uppercase text-slate-400 mb-4">
             Emergency
           </div>
           <div className="text-[2.25rem] font-black text-white tracking-tight leading-none">
             911
           </div>
-          <div className="text-slate-500 text-[13px] mt-1">
+          <div className="text-slate-300 text-[13px] mt-1">
             Non-emergency:{' '}
             <a href="tel:+17405687800" className="text-[#93c5fd] hover:text-blue-300 transition-colors">
               (740) 568-7800
@@ -86,10 +86,10 @@ export default function Footer() {
 
       {/* Bottom bar */}
       <div
-        className="border-t border-slate-800 mt-0 pt-6 pb-6 flex flex-wrap gap-2 justify-between text-xs text-slate-600"
+        className="border-t border-slate-800 mt-0 pt-6 pb-6 flex flex-wrap gap-2 justify-between text-xs text-slate-400"
         style={{ paddingLeft: 'var(--px)', paddingRight: 'var(--px)' }}
       >
-        <span>© 2026 Village of Saint Louisville, Ohio. All rights reserved. {season.greeting}.</span>
+        <span>© 2026 Village of Saint Louisville, Ohio. All rights reserved.{season.greeting ? ` ${season.greeting}.` : ''}</span>
         <span>Built &amp; maintained by George Kerber, Tech Czar</span>
       </div>
     </footer>

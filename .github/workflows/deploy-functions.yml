@@ -47,3 +47,44 @@ jobs:
         with:
           app-name: ${{ env.FUNCTION_APP_NAME }}
           package: functions/village-api/publish
+
+      # Copies the existing GitHub passwords into function app settings.
+      # `az functionapp config appsettings set` merges; it does not wipe other settings.
+      # Output is discarded so secret values are not printed in the log.
+      - name: Configure admin sign-in settings
+        shell: bash
+        env:
+          ADMIN_PASSWORD: ${{ secrets.VITE_ADMIN_PASSWORD }}
+          VILLAGE_USERNAME: ${{ secrets.VITE_VILLAGE_USERNAME }}
+          VILLAGE_PASSWORD: ${{ secrets.VITE_VILLAGE_PASSWORD }}
+          POLICE_USERNAME: ${{ secrets.VITE_POLICE_USERNAME }}
+          POLICE_PASSWORD: ${{ secrets.VITE_POLICE_PASSWORD }}
+          RESOURCE_GROUP: rg-saintlouisville-prod
+        run: |
+          set -euo pipefail
+          args=()
+          add() {
+            local name="$1" value="$2"
+            if [ -n "$value" ]; then
+              args+=("$name=$value")
+              echo "Will set $name"
+            else
+              echo "Skipping $name (GitHub secret is empty)"
+            fi
+          }
+          add ADMIN_USERNAME "admin"
+          add ADMIN_PASSWORD "$ADMIN_PASSWORD"
+          add VILLAGE_USERNAME "$VILLAGE_USERNAME"
+          add VILLAGE_PASSWORD "$VILLAGE_PASSWORD"
+          add POLICE_USERNAME "$POLICE_USERNAME"
+          add POLICE_PASSWORD "$POLICE_PASSWORD"
+          if [ "${#args[@]}" -eq 1 ]; then
+            echo "No sign-in passwords were provided. Admin sign-in stays disabled until the function app settings are set."
+            exit 0
+          fi
+          az functionapp config appsettings set \
+            --name "$FUNCTION_APP_NAME" \
+            --resource-group "$RESOURCE_GROUP" \
+            --settings "${args[@]}" \
+            >/dev/null
+          echo "Admin sign-in settings updated."

@@ -1,5 +1,5 @@
 // apps/village-site/src/theme/seasons.js
-// Seasonal themes. The active season is picked from today's date (or a ?season= override).
+// Seasonal themes. The active season is picked from THEME (or a ?season= override).
 
 export const SEASONS = {
   halloween: {
@@ -86,19 +86,65 @@ export const SEASONS = {
     font: 'inherit',
     particles: 'star',
   },
+  // Used when THEME.enabled is false, or for a gap in the schedule.
+  off: {
+    id: 'off',
+    name: 'Village',
+    greeting: '',
+    tagline: 'A proud small community in Licking County, Ohio.',
+    eventsTitle: 'Village Events',
+    eventsEyebrow: 'Coming Up',
+    colors: { primary: '#1e3a5f', brand: '#0369a1', accent: '#0369a1', surface: '#f8fafc', ink: '#0f172a' },
+    hero: 'linear-gradient(105deg, rgba(15,23,42,.82) 0%, rgba(30,58,95,.55) 55%, rgba(3,105,161,.18) 100%)',
+    font: 'inherit',
+    particles: 'none',
+  },
 }
 
-const mmdd = (d) => (d.getMonth() + 1) * 100 + d.getDate()
+// Edit dates here. Each window is inclusive (month-day) and the first match wins.
+// A window may cross New Year's, for example start 12-01 and end 01-01.
+//
+// Christmas runs December 1 through December 26.
+// To leave it up through New Year's Day, change that end from 12-26 to 01-01.
+// Winter is listed next, so January 2 still becomes winter on its own.
+//
+// Set enabled to false to turn the seasonal theme off (colors, snow, lights, banner).
+// ?season=christmas still previews one theme in that browser. ?season=off or
+// ?season=auto clears the preview.
+export const THEME = {
+  enabled: true,
+  seasons: [
+    { id: 'halloween', start: '10-01', end: '10-31' },
+    { id: 'thanksgiving', start: '11-01', end: '11-30' },
+    { id: 'christmas', start: '12-01', end: '12-26' },
+    { id: 'winter', start: '12-27', end: '02-29' },
+    { id: 'spring', start: '03-01', end: '05-24' },
+    { id: 'summer', start: '05-25', end: '09-21' },
+    { id: 'autumn', start: '09-22', end: '09-30' },
+  ],
+}
+
+const monthDay = (date) => (date.getMonth() + 1) * 100 + date.getDate()
+
+function windowValue(mmdd) {
+  const [month, day] = mmdd.split('-').map(Number)
+  return month * 100 + day
+}
+
+function inWindow(n, start, end) {
+  const a = windowValue(start)
+  const b = windowValue(end)
+  if (a <= b) return n >= a && n <= b
+  return n >= a || n <= b
+}
 
 export function seasonForDate(date = new Date()) {
-  const n = mmdd(date)
-  if (n >= 1001 && n <= 1031) return 'halloween'
-  if (n >= 1101 && n <= 1130) return 'thanksgiving'
-  if (n >= 1201 && n <= 1226) return 'christmas'
-  if (n >= 1227 || n <= 229) return 'winter'
-  if (n >= 301 && n <= 524) return 'spring'
-  if (n >= 525 && n <= 921) return 'summer'
-  return 'autumn'
+  if (!THEME.enabled) return 'off'
+  const n = monthDay(date)
+  for (const span of THEME.seasons) {
+    if (inWindow(n, span.start, span.end)) return span.id
+  }
+  return 'off'
 }
 
 // Last calendar day (inclusive) on which the given season is still active, counting from `from`.

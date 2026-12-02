@@ -154,6 +154,21 @@ To deploy only one site, push changes only in that site's path — the workflow 
 
 ## 8. Admin Guide — Managing Content
 
+### Signing in
+
+The admin website does not contain passwords or the API key. The sign-in form calls `POST /api/admin-login` on the village function app. That function checks usernames and passwords stored as function app settings and returns a 12-hour token.
+
+| Setting | Who |
+|---------|-----|
+| `ADMIN_USERNAME` | Defaults to `admin` when unset |
+| `ADMIN_PASSWORD` | Full admin |
+| `VILLAGE_USERNAME` / `VILLAGE_PASSWORD` | Village editors |
+| `POLICE_USERNAME` / `POLICE_PASSWORD` | Police editors |
+
+The functions workflow copies the existing GitHub secrets `VITE_ADMIN_PASSWORD`, `VITE_VILLAGE_USERNAME`, `VITE_VILLAGE_PASSWORD`, `VITE_POLICE_USERNAME`, and `VITE_POLICE_PASSWORD` into those settings. No new GitHub secrets are required. Deploy the function app before the admin site so sign-in works when the new admin site goes live.
+
+Scripts and the ordinance upload still send `x-admin-key: ADMIN_API_KEY`.
+
 ### Adding Council Meeting Minutes
 
 #### Method A — GitHub (recommended for tech-savvy admins)
@@ -272,6 +287,7 @@ Resident water accounts must be imported into Cosmos DB. The SSN field must be s
   "dueDate": "2024-07-15",
   "meterReading": "4521 gal",
   "ssnEncrypted": "ENCRYPTED_VALUE_HERE",
+  "ssnLast4Hmac": "HMAC_OF_LAST_4",
   "lastPayment": {
     "amount": 42.00,
     "date": "2024-06-15T00:00:00Z"
@@ -279,7 +295,22 @@ Resident water accounts must be imported into Cosmos DB. The SSN field must be s
 }
 ```
 
-> **⚠️ SSN Encryption:** Never import raw SSNs. Use the encryption utility in `functions/water-api/lookup/index.js` to encrypt SSNs before storage. Contact your Tech Czar for the import tool.
+> **⚠️ SSN Encryption:** Never import raw SSNs. Encrypt with `encryptSSN` in `functions/water-api/lib/account-security.js` before storage. Each account also needs `ssnLast4Hmac`, the HMAC-SHA256 of the last four digits, using the same Key Vault secret `ssn-encryption-key`. Lookup compares that hash and does not decrypt every account.
+
+One-time backfill for accounts that only have `ssnEncrypted`:
+
+```bash
+cd functions/water-api
+npm install
+export COSMOS_CONNECTION_STRING="<cosmos connection string>"
+export SSN_ENCRYPTION_KEY="$(az keyvault secret show --name ssn-encryption-key --vault-name YOUR_VAULT --query value -o tsv)"
+node scripts/migrate-ssn-last4-hmac.js --dry-run
+node scripts/migrate-ssn-last4-hmac.js
+```
+
+Address and account lookup keep working before this runs. Last-4 lookup tells the resident it is temporarily unavailable until at least one account has the hash. No new secret is required.
+
+The first lookup creates Cosmos container `waterdb/lookupRateLimits` (partition key `/id`, 20-minute TTL) so the rate limit survives a restart. If the connection string cannot create containers, the function uses an in-memory limit until the container exists.
 
 ---
 

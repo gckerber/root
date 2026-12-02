@@ -97,7 +97,7 @@ export function Particles() {
   const { pathname } = useLocation()
   const items = useMemo(() => buildParticles(season.particles), [season.particles])
   // Keep the survey calm and readable: no drifting decoration over the questions
-  if (pathname === '/survey') return null
+  if (pathname === '/survey' || items.length === 0) return null
   return (
     <div className="slv-particles" aria-hidden="true">
       {items.map((p) => (
@@ -176,9 +176,11 @@ export function SeasonStrip({ flip = false, height = 28 }) {
   const season = useSeason()
   const key = season.id === 'autumn' ? 'thanksgiving' : season.id
   const strip = STRIPS[key]
+  if (!strip) return null
   return (
     <div
       aria-hidden="true"
+      className={key === 'christmas' ? 'slv-lights' : undefined}
       style={{
         height,
         backgroundImage: svgUrl(strip.w, strip.h, strip.body),
@@ -344,9 +346,9 @@ function Ground({ id }) {
           ))}
           <g transform="translate(1000 122)">
             {pine(0, 120, '#166534', true)}
-            <polygon points="0,-132 3.5,-122 14,-121 6,-114 8.5,-104 0,-110 -8.5,-104 -6,-114 -14,-121 -3.5,-122" fill="#fde047" />
+            <polygon className="slv-twinkle" style={{ animationDuration: '3.8s' }} points="0,-132 3.5,-122 14,-121 6,-114 8.5,-104 0,-110 -8.5,-104 -6,-114 -14,-121 -3.5,-122" fill="#fde047" />
             {[[-12, -34, '#ef4444'], [10, -52, '#fbbf24'], [-6, -72, '#60a5fa'], [8, -22, '#fbbf24'], [-3, -92, '#ef4444']].map(([x, y, c], i) => (
-              <circle key={i} cx={x} cy={y} r="4" fill={c} />
+              <circle key={i} className="slv-twinkle" style={{ animationDuration: '3.8s', animationDelay: `${i * 0.45}s` }} cx={x} cy={y} r="4" fill={c} />
             ))}
           </g>
           <g transform="translate(1068 124)">
@@ -412,6 +414,7 @@ function Ground({ id }) {
 
 export function HeroScene() {
   const season = useSeason()
+  if (season.id === 'off') return null
   return (
     <div aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
       {season.id === 'halloween' && (<><Moon /><Cobweb /><Cobweb mirror /></>)}

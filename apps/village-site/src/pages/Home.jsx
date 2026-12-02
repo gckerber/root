@@ -266,15 +266,17 @@ export default function Home() {
             <p style={{ ...LABEL_STYLE, color: 'rgba(255,255,255,.7)', marginBottom: '1rem', letterSpacing: '.14em' }}>
               Village of Ohio · Licking County
             </p>
-            <p
-              style={{
-                display: 'inline-block', fontSize: '.8125rem', fontWeight: 700, color: ACCENT,
-                border: `1px solid ${ACCENT}`, borderRadius: 999, padding: '4px 14px', marginBottom: '1rem',
-                background: 'rgba(0,0,0,.18)',
-              }}
-            >
-              {season.greeting}
-            </p>
+            {season.greeting && (
+              <p
+                style={{
+                  display: 'inline-block', fontSize: '.8125rem', fontWeight: 700, color: '#fde68a',
+                  border: '1px solid #fde68a', borderRadius: 999, padding: '4px 14px', marginBottom: '1rem',
+                  background: 'rgba(0,0,0,.18)',
+                }}
+              >
+                {season.greeting}
+              </p>
+            )}
             <h1 style={{ fontSize: 'clamp(2.25rem, 6.5vw, 4rem)', fontWeight: 900, color: '#fff', lineHeight: 1.05, letterSpacing: '-.025em', marginBottom: '.75rem' }}>
               Saint Louisville
             </h1>

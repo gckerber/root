@@ -8,6 +8,8 @@ const BASE = import.meta.env.VITE_API_BASE_URL || 'https://func-village-prod.azu
 const LABEL = { fontSize: '10px', fontWeight: 700, letterSpacing: '.12em', textTransform: 'uppercase', color: '#94a3b8' }
 const BLUE  = 'var(--c-primary)'
 const GOLD  = 'var(--c-accent)'
+// Seasonal accent colors are meant for dark backgrounds. This one stays readable on white.
+const GOLD_TEXT = '#92400e'
 
 // ── Data helpers ──────────────────────────────────────────────────────────────
 
@@ -188,7 +190,7 @@ function PollSection({ section }) {
 
         {/* Label */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: '1.25rem' }}>
-          <div style={{ ...LABEL, color: GOLD }}>Community Poll</div>
+          <div style={{ ...LABEL, color: GOLD_TEXT }}>Community Poll</div>
           {total > 0 && !loadingResults && (
             <span style={{ ...LABEL, color: '#94a3b8' }}>· {total} {total === 1 ? 'response' : 'responses'}</span>
           )}
@@ -241,7 +243,7 @@ function PollSection({ section }) {
                 <div key={i}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                     <span style={{ fontSize: '0.9rem', fontWeight: isMyVote ? 700 : 500, color: isMyVote ? BLUE : '#374151', display: 'flex', alignItems: 'center', gap: 6 }}>
-                      {isMyVote && <span style={{ color: GOLD }}>✓</span>}
+                      {isMyVote && <span style={{ color: GOLD_TEXT }}>✓</span>}
                       {opt}
                     </span>
                     <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 600 }}>{pct}% ({count})</span>
@@ -258,7 +260,7 @@ function PollSection({ section }) {
               <div style={{ marginTop: 4 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                   <span style={{ fontSize: '0.9rem', fontWeight: voted === 'custom' ? 700 : 500, color: voted === 'custom' ? BLUE : '#374151', display: 'flex', alignItems: 'center', gap: 6 }}>
-                    {voted === 'custom' && <span style={{ color: GOLD }}>✓</span>}
+                    {voted === 'custom' && <span style={{ color: GOLD_TEXT }}>✓</span>}
                     Written responses
                   </span>
                   <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 600 }}>

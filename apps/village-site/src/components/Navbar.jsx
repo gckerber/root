@@ -80,6 +80,8 @@ export default function Navbar() {
           onClick={() => setOpen(!open)}
           className="lg:hidden p-2 text-slate-600 hover:text-[color:var(--c-primary)] transition-colors"
           aria-label="Toggle menu"
+          aria-expanded={open}
+          aria-controls="mobile-nav"
         >
           {open ? <X size={22} /> : <Menu size={22} />}
         </button>
@@ -92,7 +94,7 @@ export default function Navbar() {
 
       {/* Mobile dropdown */}
       {open && (
-        <div className="lg:hidden bg-white border-t border-slate-100 px-6 py-3 space-y-1">
+        <div id="mobile-nav" className="lg:hidden bg-white border-t border-slate-100 px-6 py-3 space-y-1">
           {links.map(({ to, label, end, hash }) =>
             hash ? (
               <Link key={to} to={to} onClick={() => setOpen(false)} className={mobileClass(false)}>

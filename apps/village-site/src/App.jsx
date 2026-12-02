@@ -13,6 +13,8 @@ import Survey from './pages/Survey'
 import { SurveyBanner } from './survey/SurveyBanner'
 import { ThemeProvider } from './theme/ThemeProvider'
 import { Particles } from './theme/SeasonDecor'
+import HolidayBanner from './theme/HolidayBanner'
+import PageMeta from './components/PageMeta'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -25,8 +27,10 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <BrowserRouter>
+          <PageMeta />
           <div className="min-h-screen flex flex-col bg-white">
             <SurveyBanner />
+            <HolidayBanner />
             <Navbar />
             <Particles />
             <main className="flex-grow">

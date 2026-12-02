@@ -1,29 +1,8 @@
 // src/pages/Login.jsx
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useAuth, useToast } from '../utils/context'
+import { useAuth, useToast, API_BASE } from '../utils/context'
 import { Lock, Eye, EyeOff, Shield } from 'lucide-react'
-
-// All valid accounts. Village and police users share the same backend API key.
-const API_KEY = import.meta.env.VITE_ADMIN_PASSWORD || ''
-
-const ACCOUNTS = [
-  {
-    username: import.meta.env.VITE_ADMIN_USERNAME || 'admin',
-    password: import.meta.env.VITE_ADMIN_PASSWORD || '',
-    role: 'admin',
-  },
-  {
-    username: import.meta.env.VITE_VILLAGE_USERNAME || '',
-    password: import.meta.env.VITE_VILLAGE_PASSWORD || '',
-    role: 'village',
-  },
-  {
-    username: import.meta.env.VITE_POLICE_USERNAME || '',
-    password: import.meta.env.VITE_POLICE_PASSWORD || '',
-    role: 'police',
-  },
-]
 
 const ROLE_GREETINGS = {
   admin:   'Welcome back!',
@@ -44,22 +23,27 @@ export default function Login() {
   async function handleSubmit(e) {
     e.preventDefault()
     setLoading(true)
-    await new Promise((r) => setTimeout(r, 300))
-
-    const match = ACCOUNTS.find(
-      (a) => a.username && a.password && a.username === username && a.password === password
-    )
-
-    if (match) {
-      login(API_KEY, match.role)
-      toast(ROLE_GREETINGS[match.role] || 'Welcome back!', 'success')
+    try {
+      const res = await fetch(`${API_BASE}/api/admin-login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.token) {
+        setShake(true)
+        setTimeout(() => setShake(false), 600)
+        toast(data.message || 'Invalid username or password', 'error')
+        return
+      }
+      login(data.token, data.role)
+      toast(ROLE_GREETINGS[data.role] || 'Welcome back!', 'success')
       navigate('/', { replace: true })
-    } else {
-      setShake(true)
-      setTimeout(() => setShake(false), 600)
-      toast('Invalid username or password', 'error')
+    } catch {
+      toast('Could not reach the sign-in service. Please try again.', 'error')
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }
 
   return (

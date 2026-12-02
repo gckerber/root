@@ -12,16 +12,26 @@ export default function HeroCarousel({
 }) {
   const [idx, setIdx] = useState(0)
   const [paused, setPaused] = useState(false)
+  const [reduceMotion, setReduceMotion] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
 
   const advance = useCallback(() => {
     setIdx((i) => (i + 1) % Math.max(images.length, 1))
   }, [images.length])
 
   useEffect(() => {
-    if (images.length <= 1 || paused) return
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const onChange = () => setReduceMotion(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+
+  useEffect(() => {
+    if (images.length <= 1 || paused || reduceMotion) return
     const t = setInterval(advance, 5000)
     return () => clearInterval(t)
-  }, [images.length, paused, advance])
+  }, [images.length, paused, reduceMotion, advance])
 
   const hasImages = images.length > 0
 
@@ -38,7 +48,7 @@ export default function HeroCarousel({
             key={img.id}
             src={img.url}
             alt={img.caption || ''}
-            className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-1000 ${
+            className={`absolute inset-0 w-full h-full object-cover transition-opacity ${reduceMotion ? 'duration-0' : 'duration-1000'} ${
               i === idx ? 'opacity-100' : 'opacity-0'
             }`}
           />

@@ -3,6 +3,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.Azure.Functions.Worker.Http;
 using Microsoft.Extensions.Logging;
+using SaintLouisvilleApi.Services;
 
 namespace SaintLouisvilleApi.Functions;
 
@@ -15,13 +16,7 @@ public abstract class FunctionBase
         _logger = logger;
     }
 
-    protected bool IsAdmin(HttpRequestData req)
-    {
-        var adminKey = Environment.GetEnvironmentVariable("ADMIN_API_KEY") ?? string.Empty;
-        if (string.IsNullOrEmpty(adminKey)) return false;
-        req.Headers.TryGetValues("x-admin-key", out var values);
-        return values?.FirstOrDefault() == adminKey;
-    }
+    protected bool IsAdmin(HttpRequestData req) => AdminSession.IsAuthorized(req);
 
     protected async Task<T?> ReadBodyAsync<T>(HttpRequestData req)
     {
@@ -46,11 +41,12 @@ public abstract class FunctionBase
         WriteIndented = false
     };
 
-    protected async Task<HttpResponseData> OkJson(HttpRequestData req, object data)
+    protected async Task<HttpResponseData> OkJson(HttpRequestData req, object data, bool noStore = false)
     {
         var res = req.CreateResponse(HttpStatusCode.OK);
         res.Headers.Add("Content-Type", "application/json");
         res.Headers.Add("Access-Control-Allow-Origin", "*");
+        if (noStore) res.Headers.Add("Cache-Control", "no-store");
         await res.WriteStringAsync(JsonSerializer.Serialize(data, _jsonOptions));
         return res;
     }
@@ -64,11 +60,12 @@ public abstract class FunctionBase
         return res;
     }
 
-    protected async Task<HttpResponseData> ErrorJson(HttpRequestData req, HttpStatusCode status, string message)
+    protected async Task<HttpResponseData> ErrorJson(HttpRequestData req, HttpStatusCode status, string message, bool noStore = false)
     {
         var res = req.CreateResponse(status);
         res.Headers.Add("Content-Type", "application/json");
         res.Headers.Add("Access-Control-Allow-Origin", "*");
+        if (noStore) res.Headers.Add("Cache-Control", "no-store");
         await res.WriteStringAsync(JsonSerializer.Serialize(new { message }, _jsonOptions));
         return res;
     }

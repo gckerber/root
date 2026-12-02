@@ -70,7 +70,7 @@ export function ToastProvider({ children }) {
 export const useToast = () => useContext(ToastContext)
 
 // ── API helper ────────────────────────────────────────────────
-const API_BASE = 'https://func-village-prod.azurewebsites.net'
+export const API_BASE = 'https://func-village-prod.azurewebsites.net'
 
 export async function apiCall(method, path, body, adminKey) {
   const res = await fetch(`${API_BASE}/api${path}`, {

@@ -14,7 +14,7 @@
   /* Responsive horizontal page padding — used as var(--px) in inline styles */
   :root { --px: 4.5rem; }
 
-  /* Default (winter) theme values; src/theme/seasons.js overrides these at runtime */
+  /* Defaults used when the seasonal theme is off. src/theme/seasons.js overrides these. */
   :root {
     --c-primary: #1e3a5f;
     --c-brand: #0369a1;
@@ -101,10 +101,16 @@
 .slv-particles > span { position: absolute; display: block; will-change: transform; }
 .slv-twinkle { animation: slv-twinkle 2.6s ease-in-out infinite; }
 .slv-float   { animation: slv-float 5s ease-in-out infinite; }
+.slv-lights  { animation: slv-lights 3.2s ease-in-out infinite; }
+
+@keyframes slv-lights {
+  0%, 100% { filter: brightness(0.85); }
+  50%      { filter: brightness(1.15); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .slv-particles { display: none; }
-  .slv-twinkle, .slv-float { animation: none; }
+  .slv-twinkle, .slv-float, .slv-lights { animation: none; }
 }
 /* ── Survey ──────────────────────────────────────────────────────────── */
 @keyframes slv-pulse {

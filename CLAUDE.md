@@ -10,6 +10,19 @@
   ```
   az functionapp config appsettings list --name func-village-prod --resource-group rg-saintlouisville-prod --query "[?name=='ADMIN_API_KEY'].value" -o tsv
   ```
+  Scripts send it as `x-admin-key`. The admin website does not. Sign-in is `POST /api/admin-login`, which checks function app settings `ADMIN_PASSWORD` (username defaults to `admin`), `VILLAGE_USERNAME`, `VILLAGE_PASSWORD`, `POLICE_USERNAME`, and `POLICE_PASSWORD`, then returns a 12-hour token. The functions deploy copies the existing GitHub secrets `VITE_ADMIN_PASSWORD`, `VITE_VILLAGE_USERNAME`, `VITE_VILLAGE_PASSWORD`, `VITE_POLICE_USERNAME`, and `VITE_POLICE_PASSWORD` into those settings. Deploy the function app before the admin site.
+- **Seasonal theme**: on/off switch and dates are `THEME` in `apps/village-site/src/theme/seasons.js`. Christmas is December 1–26. To run it through New Year's Day, change that end from `12-26` to `01-01`.
+- **Water SSN lookup**: last-4 search compares `ssnLast4Hmac` (HMAC-SHA256, same Key Vault secret `ssn-encryption-key`). It does not decrypt every account. Backfill existing accounts once:
+
+  ```bash
+  cd functions/water-api && npm install
+  export COSMOS_CONNECTION_STRING="<cosmos connection string>"
+  export SSN_ENCRYPTION_KEY="$(az keyvault secret show --name ssn-encryption-key --vault-name <vault> --query value -o tsv)"
+  node scripts/migrate-ssn-last4-hmac.js --dry-run
+  node scripts/migrate-ssn-last4-hmac.js
+  ```
+
+  Address and account lookup keep working before this runs. Last-4 lookup says it is temporarily unavailable until at least one account has the hash. No new secret. The first lookup creates Cosmos container `waterdb/lookupRateLimits` (partition `/id`) for the rate limit; if it cannot, the limit stays in memory for that instance.
 
 ---
 
