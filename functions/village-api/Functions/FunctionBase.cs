@@ -16,7 +16,32 @@ public abstract class FunctionBase
         _logger = logger;
     }
 
-    protected bool IsAdmin(HttpRequestData req) => AdminSession.IsAuthorized(req);
+    protected readonly record struct SignedInUser(HttpResponseData? Error, string Role);
+
+    protected async Task<SignedInUser> RequireUser(HttpRequestData req)
+    {
+        var access = AdminSession.AuthenticateRequest(req);
+        if (access.Kind == AccessKind.Expired)
+            return new SignedInUser(
+                await ErrorJson(req, HttpStatusCode.Unauthorized, "Your session expired. Sign in again.", noStore: true, code: AdminSession.SessionExpiredCode),
+                "");
+        if (access.Kind != AccessKind.Authorized)
+            return new SignedInUser(await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized", noStore: true), "");
+        return new SignedInUser(null, access.Role);
+    }
+
+    protected async Task<HttpResponseData?> ForbidUnless(HttpRequestData req, string role, string area)
+    {
+        if (AdminAreas.CanWrite(role, area)) return null;
+        return await ErrorJson(req, HttpStatusCode.Forbidden, "This account cannot change that.", noStore: true);
+    }
+
+    protected async Task<HttpResponseData?> RequireArea(HttpRequestData req, string area)
+    {
+        var user = await RequireUser(req);
+        if (user.Error != null) return user.Error;
+        return await ForbidUnless(req, user.Role, area);
+    }
 
     protected async Task<T?> ReadBodyAsync<T>(HttpRequestData req)
     {
@@ -60,13 +85,14 @@ public abstract class FunctionBase
         return res;
     }
 
-    protected async Task<HttpResponseData> ErrorJson(HttpRequestData req, HttpStatusCode status, string message, bool noStore = false)
+    protected async Task<HttpResponseData> ErrorJson(HttpRequestData req, HttpStatusCode status, string message, bool noStore = false, string? code = null)
     {
         var res = req.CreateResponse(status);
         res.Headers.Add("Content-Type", "application/json");
         res.Headers.Add("Access-Control-Allow-Origin", "*");
         if (noStore) res.Headers.Add("Cache-Control", "no-store");
-        await res.WriteStringAsync(JsonSerializer.Serialize(new { message }, _jsonOptions));
+        object body = code == null ? new { message } : new { message, code };
+        await res.WriteStringAsync(JsonSerializer.Serialize(body, _jsonOptions));
         return res;
     }
 

@@ -1,7 +1,8 @@
 // src/pages/Login.jsx
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth, useToast, API_BASE } from '../utils/context'
+import { sessionFromLogin } from '../utils/session'
 import { Lock, Eye, EyeOff, Shield } from 'lucide-react'
 
 const ROLE_GREETINGS = {
@@ -20,6 +21,17 @@ export default function Login() {
   const [loading, setLoading] = useState(false)
   const [shake, setShake] = useState(false)
 
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    const flagged = sessionStorage.getItem('slv_session_expired') === '1'
+    if (url.searchParams.get('expired') !== '1' && !flagged) return
+    sessionStorage.removeItem('slv_session_expired')
+    url.searchParams.delete('expired')
+    const next = url.pathname + (url.search ? url.search : '')
+    window.history.replaceState({}, '', next)
+    toast('Your session expired. Sign in again.', 'error')
+  }, [toast])
+
   async function handleSubmit(e) {
     e.preventDefault()
     setLoading(true)
@@ -30,13 +42,14 @@ export default function Login() {
         body: JSON.stringify({ username, password }),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.token) {
+      const session = sessionFromLogin(data.token, data.role, data.expiresAt)
+      if (!res.ok || !session) {
         setShake(true)
         setTimeout(() => setShake(false), 600)
-        toast(data.message || 'Invalid username or password', 'error')
+        toast(data.message || (res.ok ? 'Sign-in did not return a valid session. Please try again.' : 'Invalid username or password'), 'error')
         return
       }
-      login(data.token, data.role)
+      login(session)
       toast(ROLE_GREETINGS[data.role] || 'Welcome back!', 'success')
       navigate('/', { replace: true })
     } catch {

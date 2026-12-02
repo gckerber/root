@@ -34,7 +34,8 @@ public class PdCitationFunctions : FunctionBase
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", "options", Route = "pd-citations")] HttpRequestData req)
     {
         if (req.Method == "OPTIONS") return Cors(req);
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Police);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database unavailable");
 
         var qs = System.Web.HttpUtility.ParseQueryString(req.Url.Query);
@@ -87,7 +88,8 @@ public class PdCitationFunctions : FunctionBase
     public async Task<HttpResponseData> CreateCitation(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "pd-citations")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Police);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database unavailable");
 
         var body = await ReadBodyAsync<Citation>(req);
@@ -108,7 +110,8 @@ public class PdCitationFunctions : FunctionBase
     public async Task<HttpResponseData> UpdateCitation(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "pd-citations")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Police);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database unavailable");
 
         var qs = System.Web.HttpUtility.ParseQueryString(req.Url.Query);
@@ -157,7 +160,8 @@ public class PdCitationFunctions : FunctionBase
     public async Task<HttpResponseData> DeleteCitation(
         [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "pd-citations")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Police);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database unavailable");
 
         var qs = System.Web.HttpUtility.ParseQueryString(req.Url.Query);

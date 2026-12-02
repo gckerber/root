@@ -156,18 +156,32 @@ To deploy only one site, push changes only in that site's path — the workflow 
 
 ### Signing in
 
-The admin website does not contain passwords or the API key. The sign-in form calls `POST /api/admin-login` on the village function app. That function checks usernames and passwords stored as function app settings and returns a 12-hour token.
+The admin website does not contain passwords or the API key. The sign-in form calls `POST /api/admin-login` on the village function app. That function checks usernames and passwords stored as function app settings and returns a 12-hour token. A village editor can change village pages only. A police editor can change police pages only. The script key remains full admin.
 
-| Setting | Who |
-|---------|-----|
-| `ADMIN_USERNAME` | Defaults to `admin` when unset |
-| `ADMIN_PASSWORD` | Full admin |
-| `VILLAGE_USERNAME` / `VILLAGE_PASSWORD` | Village editors |
-| `POLICE_USERNAME` / `POLICE_PASSWORD` | Police editors |
+Set these on `func-village-prod` before the new admin site is deployed. Generate new values. Do not copy the GitHub secrets `VITE_ADMIN_PASSWORD`, `VITE_VILLAGE_PASSWORD`, or `VITE_POLICE_PASSWORD`. Those values were compiled into the previous admin website.
 
-The functions workflow copies the existing GitHub secrets `VITE_ADMIN_PASSWORD`, `VITE_VILLAGE_USERNAME`, `VITE_VILLAGE_PASSWORD`, `VITE_POLICE_USERNAME`, and `VITE_POLICE_PASSWORD` into those settings. No new GitHub secrets are required. Deploy the function app before the admin site so sign-in works when the new admin site goes live.
+| Setting | Required | Notes |
+|---------|----------|-------|
+| `ADMIN_SESSION_SECRET` | Yes | New random value, at least 32 characters, and different from `ADMIN_API_KEY`. Signs the browser session. |
+| `ADMIN_API_KEY` | Rotate | The previous value was sent to every admin browser. Generate a new one and update scripts that send `x-admin-key`. |
+| `ADMIN_USERNAME` | No | Defaults to `admin` |
+| `ADMIN_PASSWORD` | For full admin | New password, at least 12 characters. Must not equal `ADMIN_API_KEY` or `ADMIN_SESSION_SECRET`. |
+| `VILLAGE_USERNAME` / `VILLAGE_PASSWORD` | For village editors | Same password rules. Village pages only. |
+| `POLICE_USERNAME` / `POLICE_PASSWORD` | For police editors | Same password rules. Police pages only. |
 
-Scripts and the ordinance upload still send `x-admin-key: ADMIN_API_KEY`.
+The functions workflow does not copy these settings. Sign-in stays disabled until they are set. The first sign-in creates Cosmos container `villagedb/adminLoginAttempts` (partition `/id`, 20-minute TTL) so the guess limit is shared by every instance. If the connection string cannot create containers, create it first:
+
+```bash
+az cosmosdb sql container create \
+  --account-name cosmos-slv-prod-fs7n7vaxa4ywc \
+  --resource-group rg-saintlouisville-prod \
+  --database-name villagedb \
+  --name adminLoginAttempts \
+  --partition-key-path "/id" \
+  --ttl 1200
+```
+
+Scripts and the ordinance upload still send `x-admin-key`. That key is full admin. Keep the rotated value out of the website and out of git.
 
 ### Adding Council Meeting Minutes
 
@@ -287,7 +301,6 @@ Resident water accounts must be imported into Cosmos DB. The SSN field must be s
   "dueDate": "2024-07-15",
   "meterReading": "4521 gal",
   "ssnEncrypted": "ENCRYPTED_VALUE_HERE",
-  "ssnLast4Hmac": "HMAC_OF_LAST_4",
   "lastPayment": {
     "amount": 42.00,
     "date": "2024-06-15T00:00:00Z"
@@ -295,22 +308,7 @@ Resident water accounts must be imported into Cosmos DB. The SSN field must be s
 }
 ```
 
-> **⚠️ SSN Encryption:** Never import raw SSNs. Encrypt with `encryptSSN` in `functions/water-api/lib/account-security.js` before storage. Each account also needs `ssnLast4Hmac`, the HMAC-SHA256 of the last four digits, using the same Key Vault secret `ssn-encryption-key`. Lookup compares that hash and does not decrypt every account.
-
-One-time backfill for accounts that only have `ssnEncrypted`:
-
-```bash
-cd functions/water-api
-npm install
-export COSMOS_CONNECTION_STRING="<cosmos connection string>"
-export SSN_ENCRYPTION_KEY="$(az keyvault secret show --name ssn-encryption-key --vault-name YOUR_VAULT --query value -o tsv)"
-node scripts/migrate-ssn-last4-hmac.js --dry-run
-node scripts/migrate-ssn-last4-hmac.js
-```
-
-Address and account lookup keep working before this runs. Last-4 lookup tells the resident it is temporarily unavailable until at least one account has the hash. No new secret is required.
-
-The first lookup creates Cosmos container `waterdb/lookupRateLimits` (partition key `/id`, 20-minute TTL) so the rate limit survives a restart. If the connection string cannot create containers, the function uses an in-memory limit until the container exists.
+> **⚠️ SSN Encryption:** Never import raw SSNs. Use the encryption utility in `functions/water-api/lookup/index.js` to encrypt SSNs before storage. Contact your Tech Czar for the import tool.
 
 ---
 

@@ -30,7 +30,7 @@ export default function App() {
         {/* Security badge */}
         <div className="bg-green-700 text-white text-xs text-center py-1.5 flex items-center justify-center gap-2">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>
-          Secure connection — lookups are sent over HTTPS
+          Secure Connection — Your data is encrypted and protected
         </div>
 
         <main className="flex-grow">

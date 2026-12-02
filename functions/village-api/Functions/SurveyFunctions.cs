@@ -104,7 +104,8 @@ public class SurveyFunctions : FunctionBase
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", "delete", "options", Route = "survey-responses")] HttpRequestData req)
     {
         if (req.Method == "OPTIONS") return Cors(req);
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Village);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database not available");
 
         var surveyId = string.IsNullOrWhiteSpace(req.Query["surveyId"]) ? CurrentSurveyId : req.Query["surveyId"]!;

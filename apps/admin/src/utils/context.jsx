@@ -1,28 +1,99 @@
 // src/utils/context.jsx
-import { createContext, useContext, useState, useCallback } from 'react'
+import { createContext, useContext, useState, useCallback, useEffect } from 'react'
+import { SESSION_KEY, expiredStoredSession, readSession } from './session'
 
 // ── Auth ─────────────────────────────────────────────────────
 const AuthContext = createContext(null)
 
+function endSession() {
+  sessionStorage.removeItem(SESSION_KEY)
+  if (!window.location.pathname.startsWith('/login')) {
+    window.location.assign('/login?expired=1')
+  }
+}
+
 export function AuthProvider({ children }) {
   const [auth, setAuth] = useState(() => {
-    const stored = sessionStorage.getItem('slv_admin')
-    return stored ? JSON.parse(stored) : null
+    const raw = sessionStorage.getItem(SESSION_KEY)
+    const session = readSession(raw)
+    if (!session) {
+      if (expiredStoredSession(raw)) sessionStorage.setItem('slv_session_expired', '1')
+      sessionStorage.removeItem(SESSION_KEY)
+    }
+    return session
   })
 
-  const login = useCallback((key, role = 'admin') => {
-    const data = { key, role, loggedInAt: Date.now() }
-    sessionStorage.setItem('slv_admin', JSON.stringify(data))
-    setAuth(data)
+  const login = useCallback((session) => {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(session))
+    setAuth(session)
   }, [])
 
   const logout = useCallback(() => {
-    sessionStorage.removeItem('slv_admin')
+    sessionStorage.removeItem(SESSION_KEY)
     setAuth(null)
   }, [])
 
+  useEffect(() => {
+    const original = window.fetch.bind(window)
+    window.fetch = async (input, init) => {
+      const res = await original(input, init)
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : ''
+      if (res.status !== 401 || !url.startsWith(API_BASE) || url.includes('/api/admin-login')) return res
+      const hadSession = !!sessionStorage.getItem(SESSION_KEY)
+      let code = ''
+      try {
+        code = (await res.clone().json()).code || ''
+      } catch { /* the body is not JSON */ }
+      if (hadSession || code === 'session_expired') {
+        sessionStorage.removeItem(SESSION_KEY)
+        setAuth(null)
+        if (!window.location.pathname.startsWith('/login')) {
+          window.location.assign('/login?expired=1')
+        }
+      }
+      return res
+    }
+    return () => { window.fetch = original }
+  }, [])
+
+  useEffect(() => {
+    if (!auth?.expiresAt) return undefined
+    const delay = Math.max(0, auth.expiresAt - Date.now())
+    const timer = setTimeout(() => {
+      sessionStorage.removeItem(SESSION_KEY)
+      setAuth(null)
+      endSession()
+    }, delay)
+    return () => clearTimeout(timer)
+  }, [auth])
+
+  useEffect(() => {
+    if (!auth?.key) return undefined
+    let cancel = false
+    fetch(`${API_BASE}/api/admin-session`, { headers: { 'x-admin-key': auth.key } })
+      .then(async (res) => {
+        if (cancel || !res.ok) return null
+        return res.json()
+      })
+      .then((data) => {
+        if (cancel || !data) return
+        const expiresAt = typeof data.expiresAt === 'string' ? Date.parse(data.expiresAt) : Number.NaN
+        const role = data.role === 'admin' || data.role === 'village' || data.role === 'police' ? data.role : auth.role
+        if (!Number.isFinite(expiresAt)) return
+        setAuth((current) => {
+          if (!current || current.key !== auth.key) return current
+          if (current.expiresAt === expiresAt && current.role === role) return current
+          const next = { ...current, role, expiresAt }
+          sessionStorage.setItem(SESSION_KEY, JSON.stringify(next))
+          return next
+        })
+      })
+      .catch(() => {})
+    return () => { cancel = true }
+  }, [auth?.key])
+
   return (
-    <AuthContext.Provider value={{ auth, login, logout, isLoggedIn: !!auth, role: auth?.role || 'admin' }}>
+    <AuthContext.Provider value={{ auth, login, logout, isLoggedIn: !!auth, role: auth?.role || '' }}>
       {children}
     </AuthContext.Provider>
   )

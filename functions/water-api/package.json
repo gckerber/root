@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "func start",
-    "test": "node --test lib/account-security.test.js"
+    "test": "jest"
   },
   "dependencies": {
     "@azure/cosmos": "^4.0.0",

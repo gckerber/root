@@ -56,7 +56,8 @@ public class MinutesFunctions : FunctionBase
     public async Task<HttpResponseData> Post(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "minutes")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Village);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database not available");
 
         var body = await ReadBodyAsync<Minutes>(req);
@@ -93,7 +94,8 @@ public class MinutesFunctions : FunctionBase
     public async Task<HttpResponseData> Put(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "minutes")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Village);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database not available");
 
         var id = req.Query["id"];
@@ -125,7 +127,8 @@ public class MinutesFunctions : FunctionBase
     public async Task<HttpResponseData> Delete(
         [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "minutes")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Village);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database not available");
 
         var id = req.Query["id"];
@@ -172,12 +175,15 @@ public class OfficialsFunctions : FunctionBase
     public async Task<HttpResponseData> Post(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "officials")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var user = await RequireUser(req);
+        if (user.Error != null) return user.Error;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database not available");
 
         var body = await ReadBodyAsync<Official>(req);
         if (body == null || string.IsNullOrWhiteSpace(body.Name) || string.IsNullOrWhiteSpace(body.Title))
             return await ErrorJson(req, HttpStatusCode.BadRequest, "name and title are required");
+        var denied = await ForbidUnless(req, user.Role, AdminAreas.ForDepartment(body.Department));
+        if (denied != null) return denied;
 
         var id = Guid.NewGuid().ToString();
         var item = new Official
@@ -206,7 +212,8 @@ public class OfficialsFunctions : FunctionBase
     public async Task<HttpResponseData> Put(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "officials")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var user = await RequireUser(req);
+        if (user.Error != null) return user.Error;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database not available");
 
         var id = req.Query["id"];
@@ -218,6 +225,12 @@ public class OfficialsFunctions : FunctionBase
         var existing = await _cosmos.ReadAsync<Official>(Container, id, new PartitionKey(id));
         if (existing == null) return await ErrorJson(req, HttpStatusCode.NotFound, "Not found");
 
+        var newDepartment = string.IsNullOrWhiteSpace(body.Department) ? existing.Department : body.Department.Trim();
+        var deniedExisting = await ForbidUnless(req, user.Role, AdminAreas.ForDepartment(existing.Department));
+        if (deniedExisting != null) return deniedExisting;
+        var deniedNew = await ForbidUnless(req, user.Role, AdminAreas.ForDepartment(newDepartment));
+        if (deniedNew != null) return deniedNew;
+
         existing.Name = body.Name?.Trim() ?? existing.Name;
         existing.Title = body.Title?.Trim() ?? existing.Title;
         existing.Bio = body.Bio?.Trim() ?? existing.Bio;
@@ -228,7 +241,7 @@ public class OfficialsFunctions : FunctionBase
         existing.PhoneHome = body.PhoneHome?.Trim() ?? existing.PhoneHome;
         existing.PhotoUrl = body.PhotoUrl ?? existing.PhotoUrl;
         existing.Committees = body.Committees ?? existing.Committees;
-        existing.Department = body.Department?.Trim() ?? existing.Department;
+        existing.Department = newDepartment;
         existing.Order = body.Order;
 
         var updated = await _cosmos.ReplaceAsync(Container, id, existing, new PartitionKey(id));
@@ -239,11 +252,17 @@ public class OfficialsFunctions : FunctionBase
     public async Task<HttpResponseData> Delete(
         [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "officials")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var user = await RequireUser(req);
+        if (user.Error != null) return user.Error;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database not available");
 
         var id = req.Query["id"];
         if (string.IsNullOrEmpty(id)) return await ErrorJson(req, HttpStatusCode.BadRequest, "id required");
+
+        var existing = await _cosmos.ReadAsync<Official>(Container, id, new PartitionKey(id));
+        if (existing == null) return await ErrorJson(req, HttpStatusCode.NotFound, "Not found");
+        var denied = await ForbidUnless(req, user.Role, AdminAreas.ForDepartment(existing.Department));
+        if (denied != null) return denied;
 
         await _cosmos.DeleteAsync(Container, id, new PartitionKey(id));
         return await OkJson(req, new { success = true });
@@ -298,7 +317,8 @@ public class OrdinancesFunctions : FunctionBase
     public async Task<HttpResponseData> Post(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "ordinances")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Village);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database not available");
 
         var body = await ReadBodyAsync<Ordinance>(req);
@@ -326,7 +346,8 @@ public class OrdinancesFunctions : FunctionBase
     public async Task<HttpResponseData> Put(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "ordinances")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Village);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database not available");
 
         var id = req.Query["id"];
@@ -381,7 +402,8 @@ public class OrdinancesFunctions : FunctionBase
     public async Task<HttpResponseData> Delete(
         [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "ordinances")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Village);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database not available");
 
         var id = req.Query["id"];

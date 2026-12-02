@@ -70,7 +70,8 @@ public class BulletinFunctions : FunctionBase
     public async Task<HttpResponseData> Post(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "bulletin")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Village);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database not available");
 
         var body = await ReadBodyAsync<Bulletin>(req);
@@ -99,7 +100,8 @@ public class BulletinFunctions : FunctionBase
     public async Task<HttpResponseData> Put(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "bulletin")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Village);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database not available");
 
         var id = req.Query["id"];
@@ -156,7 +158,8 @@ public class BulletinFunctions : FunctionBase
     public async Task<HttpResponseData> Delete(
         [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "bulletin")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Village);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database not available");
 
         var id = req.Query["id"];

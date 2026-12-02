@@ -55,6 +55,40 @@ public class CosmosService
         return _client.GetDatabase(databaseName).GetContainer(containerName);
     }
 
+    // Shared sign-in counters. Created without dedicated throughput so a serverless
+    // or shared-throughput database can accept it. Items expire after 20 minutes.
+    public async Task<Container> EnsureLoginAttemptContainerAsync()
+    {
+        if (_db == null) throw new InvalidOperationException("Cosmos DB not available");
+        const string name = "adminLoginAttempts";
+        var container = _db.GetContainer(name);
+        try
+        {
+            var existing = await container.ReadContainerAsync();
+            if (existing.Resource.DefaultTimeToLive is null or < 0)
+            {
+                try
+                {
+                    existing.Resource.DefaultTimeToLive = 1200;
+                    await container.ReplaceContainerAsync(existing.Resource);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "adminLoginAttempts exists without TTL. Counters still reset from their window start.");
+                }
+            }
+            return container;
+        }
+        catch (CosmosException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            var created = await _db.CreateContainerAsync(new ContainerProperties(name, "/id")
+            {
+                DefaultTimeToLive = 1200
+            });
+            return created.Container;
+        }
+    }
+
     public async Task<List<T>> QueryAsync<T>(string containerName, QueryDefinition query)
     {
         var container = GetContainer(containerName);

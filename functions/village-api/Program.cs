@@ -12,6 +12,7 @@ var host = new HostBuilder()
 
         // Register Cosmos DB service as singleton (one client per app instance)
         services.AddSingleton<CosmosService>();
+        services.AddSingleton<LoginRateLimiter>();
 
         // Register Blob Storage service as singleton
         services.AddSingleton<StorageService>();

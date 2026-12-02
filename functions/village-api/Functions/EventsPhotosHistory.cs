@@ -57,12 +57,15 @@ public class EventsFunctions : FunctionBase
     public async Task<HttpResponseData> Post(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "events")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var user = await RequireUser(req);
+        if (user.Error != null) return user.Error;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database not available");
 
         var body = await ReadBodyAsync<CalendarEvent>(req);
         if (body == null || string.IsNullOrWhiteSpace(body.Title) || string.IsNullOrWhiteSpace(body.Date))
             return await ErrorJson(req, HttpStatusCode.BadRequest, "title and date are required");
+        var denied = await ForbidUnless(req, user.Role, AdminAreas.ForDepartment(body.Department));
+        if (denied != null) return denied;
 
         if (!DateTime.TryParse(body.Date, out var eventDate))
             return await ErrorJson(req, HttpStatusCode.BadRequest, "Invalid date format");
@@ -91,7 +94,8 @@ public class EventsFunctions : FunctionBase
     public async Task<HttpResponseData> Put(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "events")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var user = await RequireUser(req);
+        if (user.Error != null) return user.Error;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database not available");
 
         var id = req.Query["id"];
@@ -126,6 +130,12 @@ public class EventsFunctions : FunctionBase
 
         if (existing == null) return await ErrorJson(req, HttpStatusCode.NotFound, "Event not found");
 
+        var newDepartment = string.IsNullOrWhiteSpace(body.Department) ? existing.Department : body.Department.Trim();
+        var deniedExisting = await ForbidUnless(req, user.Role, AdminAreas.ForDepartment(existing.Department));
+        if (deniedExisting != null) return deniedExisting;
+        var deniedNew = await ForbidUnless(req, user.Role, AdminAreas.ForDepartment(newDepartment));
+        if (deniedNew != null) return deniedNew;
+
         // If date/month changed, delete old and create new
         if (existing.Month != newMonth)
         {
@@ -141,7 +151,7 @@ public class EventsFunctions : FunctionBase
                 Description = body.Description?.Trim(),
                 PhotoUrl = body.PhotoUrl?.Trim() ?? existing.PhotoUrl,
                 PhotoUrls = body.PhotoUrls ?? existing.PhotoUrls,
-                Department = body.Department?.Trim() ?? existing.Department,
+                Department = newDepartment,
                 CreatedAt = existing.CreatedAt
             };
             var created = await _cosmos.CreateAsync(Container, newItem, new PartitionKey(newMonth));
@@ -156,7 +166,7 @@ public class EventsFunctions : FunctionBase
         existing.Description = body.Description?.Trim();
         existing.PhotoUrl = body.PhotoUrl?.Trim() ?? existing.PhotoUrl;
         existing.PhotoUrls = body.PhotoUrls ?? existing.PhotoUrls;
-        existing.Department = body.Department?.Trim() ?? existing.Department;
+        existing.Department = newDepartment;
 
         var updated = await _cosmos.ReplaceAsync(Container, id, existing, new PartitionKey(existing.Month));
         return await OkJson(req, updated);
@@ -166,13 +176,19 @@ public class EventsFunctions : FunctionBase
     public async Task<HttpResponseData> Delete(
         [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "events")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var user = await RequireUser(req);
+        if (user.Error != null) return user.Error;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database not available");
 
         var id = req.Query["id"];
         var month = req.Query["month"];
         if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(month))
             return await ErrorJson(req, HttpStatusCode.BadRequest, "id and month required");
+
+        var existing = await _cosmos.ReadAsync<CalendarEvent>(Container, id, new PartitionKey(month));
+        if (existing == null) return await ErrorJson(req, HttpStatusCode.NotFound, "Event not found");
+        var denied = await ForbidUnless(req, user.Role, AdminAreas.ForDepartment(existing.Department));
+        if (denied != null) return denied;
 
         await _cosmos.DeleteAsync(Container, id, new PartitionKey(month));
         return await OkJson(req, new { success = true });
@@ -211,7 +227,8 @@ public class PhotosFunctions : FunctionBase
     public async Task<HttpResponseData> Post(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "photos")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Village);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database not available");
 
         var body = await ReadBodyAsync<Photo>(req);
@@ -236,7 +253,8 @@ public class PhotosFunctions : FunctionBase
     public async Task<HttpResponseData> Delete(
         [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "photos")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Village);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database not available");
 
         var id = req.Query["id"];
@@ -279,7 +297,8 @@ public class HistoryFunctions : FunctionBase
     public async Task<HttpResponseData> Post(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "history")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Village);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database not available");
 
         var body = await ReadBodyAsync<HistoryUpdateRequest>(req);
@@ -316,7 +335,10 @@ public class PollResponseFunctions : FunctionBase
             return await OkJson(req, new { voteCounts = new int[0], total = 0, publicCustom = new object[0] });
         try
         {
-            var admin = IsAdmin(req);
+            var access = AdminSession.AuthenticateRequest(req);
+            if (access.Kind == AccessKind.Expired)
+                return await ErrorJson(req, HttpStatusCode.Unauthorized, "Your session expired. Sign in again.", noStore: true, code: AdminSession.SessionExpiredCode);
+            var admin = access.Kind == AccessKind.Authorized && AdminAreas.CanWrite(access.Role, AdminAreas.Village);
             var items = await _cosmos.QueryAsync<PollResponse>(Container,
                 new QueryDefinition("SELECT * FROM c WHERE c.pollId = @pid").WithParameter("@pid", pollId));
             var voteCounts = new int[20];
@@ -383,9 +405,11 @@ public class PollResponseFunctions : FunctionBase
             return await OkJson(req, new { success = true });
         }
 
-        // Full reset: admin only
-        if (!string.IsNullOrEmpty(pollId) && IsAdmin(req))
+        // Full reset: village editors and full admin. A single vote undo stays public above.
+        if (!string.IsNullOrEmpty(pollId))
         {
+            var denied = await RequireArea(req, AdminAreas.Village);
+            if (denied != null) return denied;
             var items = await _cosmos.QueryAsync<PollResponse>(Container,
                 new QueryDefinition("SELECT * FROM c WHERE c.pollId = @pid").WithParameter("@pid", pollId));
             foreach (var r in items)
@@ -396,14 +420,15 @@ public class PollResponseFunctions : FunctionBase
             return await OkJson(req, new { success = true, deleted = items.Count });
         }
 
-        return await ErrorJson(req, HttpStatusCode.BadRequest, "id+pollId required, or admin key + pollId for full reset");
+        return await ErrorJson(req, HttpStatusCode.BadRequest, "id and pollId are required");
     }
 
     [Function("ReplyToPollResponse")]
     public async Task<HttpResponseData> Patch(
         [HttpTrigger(AuthorizationLevel.Anonymous, "patch", Route = "poll-responses")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Village);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database not available");
 
         var id = req.Query["id"];
@@ -437,12 +462,15 @@ public class UploadUrlFunctions : FunctionBase
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", "options", Route = "upload-url")] HttpRequestData req)
     {
         if (req.Method == "OPTIONS") return Cors(req);
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var user = await RequireUser(req);
+        if (user.Error != null) return user.Error;
         if (!_storage.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Storage not available");
 
         var body = await ReadBodyAsync<UploadUrlRequest>(req);
         if (body == null || string.IsNullOrWhiteSpace(body.Container) || string.IsNullOrWhiteSpace(body.Filename))
             return await ErrorJson(req, HttpStatusCode.BadRequest, "container and filename are required");
+        if (!AdminAreas.CanUpload(user.Role, body.Container))
+            return await ErrorJson(req, HttpStatusCode.Forbidden, "This account cannot change that.", noStore: true);
 
         try
         {

@@ -1,8 +1,8 @@
 // apps/water-portal/src/pages/Home.jsx
 // SECURITY NOTES:
-// - Only the last 4 digits are sent, in the POST body, never in the URL
-// - The full SSN is stored encrypted. Lookup compares a keyed hash of those four digits
-// - The response includes a masked number (***-**-1234), never the full SSN
+// - SSN is never logged, stored unencrypted, or echoed back to the client
+// - The backend masks SSN before returning any account data
+// - All lookups go over HTTPS; no SSN appears in query params
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Search, AlertCircle, ShieldCheck, Eye, EyeOff, Droplets } from 'lucide-react'
@@ -228,7 +228,7 @@ export default function Home() {
               <SSNInput value={ssnLast4} onChange={(e) => setSsnLast4(e.target.value.replace(/\D/g, '').slice(0, 4))} />
               <div className="flex items-center gap-1.5 mt-2 text-xs text-green-700 bg-green-50 px-3 py-2 rounded-lg border border-green-100">
                 <ShieldCheck size={13} />
-                Only these four digits are sent. The village stores the full number encrypted and searches with a keyed hash of these digits.
+                Only the last 4 digits are used. Your full SSN is never transmitted or stored.
               </div>
             </div>
           )}

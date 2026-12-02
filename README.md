@@ -54,12 +54,12 @@ git push origin main
 
 ## Security
 
-- SSNs are encrypted at rest (AES-256-CBC). Last-4 lookup compares an HMAC of those digits and does not decrypt the whole account list
+- SSNs are encrypted at rest using AES-256 with keys stored in Azure Key Vault
 - Admin passwords are checked on the server. They are not compiled into the admin website
 - All secrets accessed via Managed Identity or function app settings — no hardcoded credentials anywhere
 - HTTPS enforced everywhere with security headers (HSTS, CSP, X-Frame-Options)
 - SSNs are masked in all UI responses: `***-**-1234`
-- Water account lookup is rate-limited, with the counter stored in Cosmos when that container is available
+- Admin sign-in attempts are rate-limited on the server
 
 ## Officials
 

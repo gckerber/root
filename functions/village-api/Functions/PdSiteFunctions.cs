@@ -81,7 +81,8 @@ public class PdSiteFunctions : FunctionBase
     public async Task<HttpResponseData> CreateCourtDate(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "pd-court-schedule")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Police);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database unavailable");
 
         try
@@ -112,7 +113,8 @@ public class PdSiteFunctions : FunctionBase
     public async Task<HttpResponseData> UpdateCourtDate(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "pd-court-schedule")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Police);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database unavailable");
 
         try
@@ -143,7 +145,8 @@ public class PdSiteFunctions : FunctionBase
     public async Task<HttpResponseData> DeleteCourtDate(
         [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "pd-court-schedule")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Police);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database unavailable");
 
         try
@@ -207,7 +210,8 @@ public class PdSiteFunctions : FunctionBase
     public async Task<HttpResponseData> CreatePdImage(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "pd-images")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Police);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database unavailable");
 
         try
@@ -235,7 +239,8 @@ public class PdSiteFunctions : FunctionBase
     public async Task<HttpResponseData> UpdatePdImage(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "pd-images")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Police);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database unavailable");
 
         try
@@ -275,7 +280,8 @@ public class PdSiteFunctions : FunctionBase
     public async Task<HttpResponseData> DeletePdImage(
         [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "pd-images")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Police);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database unavailable");
 
         try
@@ -323,7 +329,8 @@ public class PdSiteFunctions : FunctionBase
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", "options", Route = "pd-upload-url")] HttpRequestData req)
     {
         if (req.Method == "OPTIONS") return Cors(req);
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Police);
+        if (denied != null) return denied;
         if (!_storage.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Storage unavailable");
 
         try
@@ -382,7 +389,8 @@ public class PdSiteFunctions : FunctionBase
     public async Task<HttpResponseData> UpsertPdContact(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "pd-contact")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Police);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database unavailable");
 
         try
@@ -443,7 +451,9 @@ public class PdSiteFunctions : FunctionBase
     public async Task<HttpResponseData> UpsertSiteSettings(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "site-settings")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        // One document holds both village and police layout fields, so only full admin may write it.
+        var denied = await RequireArea(req, AdminAreas.Admin);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database unavailable");
 
         try
@@ -504,7 +514,8 @@ public class PdSiteFunctions : FunctionBase
     public async Task<HttpResponseData> CreatePdFaqItem(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "pd-faq")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Police);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database unavailable");
 
         try
@@ -532,7 +543,8 @@ public class PdSiteFunctions : FunctionBase
     public async Task<HttpResponseData> UpdatePdFaqItem(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "pd-faq")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Police);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database unavailable");
 
         try
@@ -563,7 +575,8 @@ public class PdSiteFunctions : FunctionBase
     public async Task<HttpResponseData> DeletePdFaqItem(
         [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "pd-faq")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Police);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database unavailable");
 
         try
@@ -639,7 +652,8 @@ public class PdSiteFunctions : FunctionBase
     public async Task<HttpResponseData> CreatePdLink(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "pd-links")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Police);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database unavailable");
 
         try
@@ -668,7 +682,8 @@ public class PdSiteFunctions : FunctionBase
     public async Task<HttpResponseData> UpdatePdLink(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "pd-links")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Police);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database unavailable");
 
         try
@@ -699,7 +714,8 @@ public class PdSiteFunctions : FunctionBase
     public async Task<HttpResponseData> DeletePdLink(
         [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "pd-links")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Police);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database unavailable");
 
         try

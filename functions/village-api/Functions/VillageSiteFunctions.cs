@@ -51,7 +51,8 @@ public class VillageSiteFunctions : FunctionBase
     public async Task<HttpResponseData> CreateImage(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "village-images")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Village);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database unavailable");
 
         try
@@ -78,7 +79,8 @@ public class VillageSiteFunctions : FunctionBase
     public async Task<HttpResponseData> UpdateImage(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "village-images")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Village);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database unavailable");
 
         try
@@ -116,7 +118,8 @@ public class VillageSiteFunctions : FunctionBase
     public async Task<HttpResponseData> DeleteImage(
         [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "village-images")] HttpRequestData req)
     {
-        if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
+        var denied = await RequireArea(req, AdminAreas.Village);
+        if (denied != null) return denied;
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database unavailable");
 
         try

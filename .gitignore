@@ -5,3 +5,5 @@
 # .NET build output
 functions/village-api/bin/
 functions/village-api/obj/
+functions/village-api.tests/bin/
+functions/village-api.tests/obj/
