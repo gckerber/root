@@ -1,0 +1,802 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Walk the streets of Saint Louisville in Street View and find Santa at five spots around the village.">
+<title>Find Santa in Saint Louisville</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --red: #d62828;
+    --red-dark: #a61b1b;
+    --gold: #f4c430;
+    --green: #1f7a4d;
+    --night: #0f1e3a;
+    --night-2: #1c3466;
+    --ink: #1d2433;
+    --muted: #5b6475;
+    --card: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    background: radial-gradient(ellipse at top, var(--night-2), var(--night) 70%);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  [hidden] { display: none !important; }
+  h1, h2, .display { font-family: "Fredoka", system-ui, sans-serif; }
+  button { font: inherit; cursor: pointer; }
+
+  /* Google Maps forces position:relative on its container, so the
+     fixed positioning lives on a wrapper and the container fills it. */
+  #panoWrap { position: fixed; inset: 0; }
+  #pano, #minimap { width: 100%; height: 100%; }
+  #snow { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+
+  /* ---------- In-game HUD ---------- */
+  .panel {
+    position: fixed; z-index: 10;
+    background: rgba(255, 255, 255, .95);
+    border-radius: 16px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .3);
+  }
+  #cluePanel { top: 12px; left: 12px; width: min(440px, calc(100vw - 24px)); padding: 12px 14px; }
+  .pills { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .pill {
+    font-family: "Fredoka", system-ui, sans-serif; font-weight: 600; font-size: .85rem;
+    background: var(--red); color: #fff; border-radius: 999px; padding: 3px 10px;
+  }
+  .pill.quiet { background: #eef1f6; color: var(--ink); }
+  #clueText { margin: 8px 0 0; font-size: 1.05rem; line-height: 1.4; font-weight: 600; }
+  #hintText { margin: 8px 0 0; padding: 8px 10px; background: #fff7dc; border-radius: 10px; font-size: .95rem; }
+  #where { margin: 8px 0 0; color: var(--muted); font-size: .85rem; }
+  #problem { margin: 8px 0 0; color: var(--red); font-weight: 600; font-size: .9rem; }
+
+  #controlPanel { left: 12px; bottom: 12px; width: min(440px, calc(100vw - 84px)); padding: 12px 14px; }
+  .meter-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  #warmth { font-family: "Fredoka", system-ui, sans-serif; font-weight: 700; font-size: 1.1rem; }
+  #trend { font-size: .85rem; color: var(--muted); white-space: nowrap; }
+  .bar { height: 12px; background: #e4e8ef; border-radius: 999px; overflow: hidden; margin: 8px 0 6px; }
+  #bar { height: 100%; width: 5%; border-radius: 999px; background: #7cc3f0; transition: width .4s, background .4s; }
+  #dist { font-size: .85rem; color: var(--muted); }
+  .buttons { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .btn {
+    border: 0; border-radius: 12px; padding: 9px 14px; font-weight: 600;
+    background: #eef1f6; color: var(--ink);
+  }
+  .btn:hover { background: #e1e6ee; }
+  .btn.primary { background: var(--red); color: #fff; font-family: "Fredoka", system-ui, sans-serif; font-size: 1.15rem; padding: 12px 22px; }
+  .btn.primary:hover { background: var(--red-dark); }
+  .btn.primary:disabled { opacity: .6; cursor: wait; }
+  .btn:focus-visible, #santa:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+  #minimapWrap {
+    position: fixed; z-index: 10; left: 12px; bottom: 170px;
+    width: min(280px, calc(100vw - 84px)); height: 200px;
+    border-radius: 16px; overflow: hidden; border: 3px solid #fff;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .3);
+  }
+
+  #compass {
+    position: fixed; z-index: 9; left: 50%; top: 50%;
+    width: 120px; height: 120px; margin: -60px 0 0 -60px;
+    pointer-events: none; transition: transform .25s;
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .5));
+  }
+
+  /* ---------- Santa ---------- */
+  #santa {
+    position: fixed; z-index: 8; padding: 0; border: 0; background: none;
+    filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .45));
+  }
+  #santa svg { width: 100%; height: 100%; display: block; animation: bob 1.2s ease-in-out infinite; }
+  #santa .wave { transform-origin: 86px 98px; animation: wave .8s ease-in-out infinite alternate; }
+  @keyframes bob { 50% { transform: translateY(-4%); } }
+  @keyframes wave { from { transform: rotate(-12deg); } to { transform: rotate(14deg); } }
+
+  /* ---------- Full-screen cards ---------- */
+  .screen {
+    position: fixed; inset: 0; z-index: 20;
+    display: grid; place-items: center; padding: 16px; overflow-y: auto;
+    background: rgba(15, 30, 58, .78);
+  }
+  #startScreen { background: radial-gradient(ellipse at top, var(--night-2), var(--night) 70%); }
+  .card {
+    background: var(--card); border-radius: 22px; padding: 26px 24px;
+    width: min(540px, 100%); text-align: center;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .45);
+  }
+  .card h1 { margin: 4px 0 6px; font-size: clamp(1.7rem, 5vw, 2.3rem); color: var(--red); line-height: 1.1; }
+  .card h2 { margin: 4px 0 8px; font-size: 1.6rem; color: var(--red); line-height: 1.15; }
+  .card p { line-height: 1.5; margin: 8px 0; }
+  .card .big-santa { width: 110px; height: 150px; margin: 0 auto; }
+  .how { text-align: left; background: #f4f6fa; border-radius: 14px; padding: 12px 14px 12px 34px; margin: 14px 0; }
+  .how li { margin: 4px 0; line-height: 1.4; }
+  .linkish { display: inline-block; color: var(--muted); text-decoration: underline; font-size: .9rem; margin-top: 14px; }
+  #status { min-height: 1.4em; color: var(--muted); font-size: .95rem; }
+  #status.error { color: var(--red); font-weight: 600; }
+  .count { font-family: "Fredoka", system-ui, sans-serif; font-weight: 600; color: var(--green); }
+  .stats { display: flex; justify-content: center; gap: 12px; margin: 14px 0; flex-wrap: wrap; }
+  .stat { background: #f4f6fa; border-radius: 14px; padding: 10px 18px; min-width: 120px; }
+  .stat b { display: block; font-family: "Fredoka", system-ui, sans-serif; font-size: 1.6rem; color: var(--red); }
+
+  /* ---------- Sleigh ride transition ---------- */
+  #sleigh {
+    position: fixed; inset: 0; z-index: 25; overflow: hidden;
+    background: radial-gradient(ellipse at top, var(--night-2), var(--night) 70%);
+    display: grid; place-items: center; color: #fff; text-align: center;
+  }
+  #sleigh .ride { position: absolute; top: 38%; left: 0; font-size: 3.2rem; white-space: nowrap; animation: fly 1.6s ease-in-out forwards; }
+  #sleigh p { position: absolute; bottom: 30%; width: 100%; font-family: "Fredoka", system-ui, sans-serif; font-size: 1.4rem; margin: 0; }
+  @keyframes fly { from { transform: translateX(-30vw) translateY(30px); } to { transform: translateX(105vw) translateY(-40px); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    #santa svg, #santa .wave { animation: none; }
+    #sleigh .ride { animation: none; left: 50%; transform: translateX(-50%); }
+  }
+</style>
+</head>
+<body>
+
+<div id="panoWrap"><div id="pano" role="application" aria-label="Street View of Saint Louisville"></div></div>
+<canvas id="snow" aria-hidden="true"></canvas>
+
+<!-- Santa sprite (also reused on the cards) -->
+<template id="santaSvg">
+  <svg viewBox="0 0 120 170" aria-hidden="true">
+    <ellipse cx="60" cy="163" rx="36" ry="5" fill="rgba(0,0,0,.25)"/>
+    <path d="M10 104 q-8 30 10 54 h28 q10-30-6-54 q-6-8-16-8 q-10 0-16 8z" fill="#8a5a2b"/>
+    <path d="M18 100 q8 6 22 0" stroke="#6b4320" stroke-width="3" fill="none"/>
+    <rect x="40" y="146" width="17" height="16" rx="4" fill="#1c1c1c"/>
+    <rect x="63" y="146" width="17" height="16" rx="4" fill="#1c1c1c"/>
+    <path d="M30 150 q-4-52 30-64 q34 12 30 64z" fill="#d62828"/>
+    <rect x="57" y="90" width="6" height="56" fill="#fff"/>
+    <rect x="30" y="124" width="60" height="10" fill="#222"/>
+    <rect x="53" y="122" width="14" height="14" rx="2" fill="none" stroke="#f4c430" stroke-width="3"/>
+    <rect x="28" y="143" width="64" height="8" rx="4" fill="#fff"/>
+    <path d="M36 98 q-14 14-13 34" stroke="#d62828" stroke-width="12" fill="none" stroke-linecap="round"/>
+    <circle cx="23" cy="134" r="7" fill="#1c1c1c"/>
+    <g class="wave">
+      <path d="M86 98 q16-6 20-26" stroke="#d62828" stroke-width="12" fill="none" stroke-linecap="round"/>
+      <circle cx="106" cy="68" r="7" fill="#1c1c1c"/>
+    </g>
+    <circle cx="60" cy="66" r="20" fill="#f6c9a8"/>
+    <path d="M38 64 q0 32 22 36 q22-4 22-36 q-6 9-22 9 q-16 0-22-9z" fill="#fff"/>
+    <path d="M47 77 q7-7 13 0 q6-7 13 0 q-7 6-13 1 q-6 5-13-1z" fill="#f2f2f2" stroke="#d9d9d9" stroke-width=".8"/>
+    <circle cx="60" cy="72" r="4" fill="#e89a8a"/>
+    <circle cx="52" cy="63" r="2.4" fill="#222"/>
+    <circle cx="68" cy="63" r="2.4" fill="#222"/>
+    <circle cx="46" cy="70" r="3.5" fill="#f4a0a0" opacity=".7"/>
+    <circle cx="74" cy="70" r="3.5" fill="#f4a0a0" opacity=".7"/>
+    <path d="M40 52 Q52 16 86 24 Q97 28 98 40 L84 52 Z" fill="#d62828"/>
+    <circle cx="98" cy="40" r="7" fill="#fff"/>
+    <rect x="36" y="46" width="48" height="11" rx="5.5" fill="#fff"/>
+  </svg>
+</template>
+
+<button id="santa" type="button" aria-label="Santa! Click him to catch him" hidden></button>
+
+<svg id="compass" viewBox="0 0 100 100" hidden aria-hidden="true">
+  <circle cx="50" cy="50" r="46" fill="rgba(255,255,255,.85)"/>
+  <path d="M50 10 L72 58 L50 48 L28 58 Z" fill="#d62828"/>
+  <text x="50" y="82" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="13" fill="#1d2433">Santa</text>
+</svg>
+
+<section id="cluePanel" class="panel" hidden aria-live="polite">
+  <div class="pills">
+    <span class="pill" id="stopLabel">Clue 1 of 5</span>
+    <span class="pill quiet" id="timer" aria-label="Time">0:00</span>
+  </div>
+  <p id="clueText"></p>
+  <p id="hintText" hidden></p>
+  <p id="where"></p>
+  <p id="problem" hidden></p>
+</section>
+
+<section id="controlPanel" class="panel" hidden>
+  <div class="meter-top">
+    <span id="warmth" aria-live="polite">Cold</span>
+    <span id="trend"></span>
+  </div>
+  <div class="bar" aria-hidden="true"><div id="bar"></div></div>
+  <div id="dist"></div>
+  <div class="buttons">
+    <button class="btn" id="hintBtn" type="button">🧭 Hint</button>
+    <button class="btn" id="mapBtn" type="button" aria-pressed="false">🗺️ Map</button>
+    <button class="btn" id="soundBtn" type="button" aria-pressed="true">🔔 Sound on</button>
+  </div>
+</section>
+
+<div id="minimapWrap" hidden><div id="minimap"></div></div>
+
+<!-- Start -->
+<section id="startScreen" class="screen">
+  <div class="card">
+    <div class="big-santa" data-santa></div>
+    <h1>Find Santa in Saint Louisville!</h1>
+    <p>Santa landed in our village a little early this year. Before his reindeer take off, he's sneaking around to <b>five spots in town</b>. Walk the streets and find him!</p>
+    <ol class="how">
+      <li><b>Drag</b> the picture to look around.</li>
+      <li><b>Click the arrows</b> on the road to walk.</li>
+      <li>Read the <b>clue</b> and watch the meter. The hotter it gets, the closer Santa is!</li>
+      <li>When you spot Santa, <b>click him</b> to catch him.</li>
+    </ol>
+    <p id="status" role="status"></p>
+    <button class="btn primary" id="startBtn" type="button">Start the hunt 🎅</button>
+    <div><a class="linkish" href="/">Back to the village website</a></div>
+  </div>
+</section>
+
+<!-- Found -->
+<section id="foundScreen" class="screen" hidden>
+  <div class="card" role="dialog" aria-labelledby="foundTitle">
+    <div class="big-santa" data-santa></div>
+    <p class="count" id="foundCount"></p>
+    <h2 id="foundTitle"></h2>
+    <p id="foundText"></p>
+    <button class="btn primary" id="nextBtn" type="button"></button>
+  </div>
+</section>
+
+<!-- Win -->
+<section id="winScreen" class="screen" hidden>
+  <div class="card" role="dialog" aria-labelledby="winTitle">
+    <div class="big-santa" data-santa></div>
+    <h2 id="winTitle">You found Santa every time!</h2>
+    <p id="winText"></p>
+    <div class="stats">
+      <div class="stat"><b id="winTime">0:00</b>Time</div>
+      <div class="stat"><b id="winHints">0</b>Hints used</div>
+    </div>
+    <p>Merry Christmas from the Village of Saint Louisville! 🎄</p>
+    <button class="btn primary" id="againBtn" type="button">Play again</button>
+    <div><a class="linkish" href="/">Back to the village website</a></div>
+  </div>
+</section>
+
+<div id="sleigh" hidden aria-live="polite">
+  <div class="ride" aria-hidden="true">🛷🦌🦌🦌</div>
+  <p>Sleigh ride to the next clue…</p>
+</div>
+
+<script>
+/* ===================== Settings you can change ===================== */
+
+// The Google Maps key is added when the site is built (GitHub secret GOOGLE_MAPS_KEY,
+// passed to Vite as VITE_GOOGLE_MAPS_KEY). It is never stored in this file.
+const BUILT_KEY = '%VITE_GOOGLE_MAPS_KEY%';
+const API_KEY = BUILT_KEY.startsWith('%') ? '' : BUILT_KEY;
+
+// Each game starts on a random street about this far from the first stop (140 m = about 460 feet).
+const START_DISTANCE_M = 140;
+// Backup starting point (center of the village) if no street is found at that distance.
+const START = { lat: 40.17112, lng: -82.41794 };
+
+// Santa's hiding spots, in order. lat/lng = the place itself.
+// The game finds the nearest Street View picture automatically.
+const STOPS = [
+  {
+    name: 'the Municipal Building',
+    lat: 40.17041, lng: -82.41829,
+    clue: 'Santa wants to know if the village has been naughty or nice. He went to check his list at the Municipal Building.',
+    hint: 'The Municipal Building is at 1 School Street, right by the ball fields.',
+    found: 'Good news: Saint Louisville made the Nice List!'
+  },
+  {
+    name: 'the Post Office',
+    lat: 40.17354, lng: -82.41899,
+    clue: 'Santa has a big bag of letters to mail. Where would he take them?',
+    hint: 'The post office is at 27 North Sugar Street.',
+    found: 'Every letter to the North Pole starts its trip right here!'
+  },
+  {
+    name: 'the Firehouse',
+    lat: 40.16645, lng: -82.42000,
+    clue: 'Rudolph’s nose is so bright that someone thought it was a fire! Santa went to explain.',
+    hint: 'The firehouse is at 1 Firehouse Drive, where it meets Main Street on the south side of town.',
+    found: 'Nope, not a fire. Just Rudolph! The firefighters gave him a big wave.'
+  },
+  {
+    name: 'the ball fields',
+    lat: 40.16942, lng: -82.41665,
+    clue: 'After all that running around, the elves want to play ball. Where would they go?',
+    hint: 'Look for the ball fields, a little east of School Street.',
+    found: 'The elves won 7 to 3. Don’t tell the reindeer!'
+  },
+  {
+    name: 'Early Birds Breakfast',
+    lat: 40.17334, lng: -82.42054,
+    clue: 'Santa needs a big breakfast before his long flight. Where do the early birds in town go to eat?',
+    hint: 'Early Birds Breakfast is on Mount Vernon Road, at the north side of town.',
+    found: 'Pancakes for Santa and carrots for the reindeer. Now we’re ready to fly! Merry Christmas, Saint Louisville!'
+  }
+];
+
+const FIND_RADIUS_M = 30;    // how close you must be before Santa appears
+const SLEIGH_DROP_M = 180;   // after each find, the sleigh drops you about this far from the next spot
+
+/* ===================== Game code ===================== */
+
+const $ = (id) => document.getElementById(id);
+
+// ---- small geo helpers (meters, degrees) ----
+const EARTH_R = 6371000;
+const rad = (d) => d * Math.PI / 180;
+const deg = (r) => r * 180 / Math.PI;
+const toLL = (p) => ({
+  lat: typeof p.lat === 'function' ? p.lat() : p.lat,
+  lng: typeof p.lng === 'function' ? p.lng() : p.lng
+});
+function distance(a, b) {
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * EARTH_R * Math.asin(Math.sqrt(h));
+}
+function bearing(a, b) {
+  const y = Math.sin(rad(b.lng - a.lng)) * Math.cos(rad(b.lat));
+  const x = Math.cos(rad(a.lat)) * Math.sin(rad(b.lat)) - Math.sin(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.cos(rad(b.lng - a.lng));
+  return (deg(Math.atan2(y, x)) + 360) % 360;
+}
+function offset(p, meters, brgDeg) {
+  const d = meters / EARTH_R, b = rad(brgDeg), lat1 = rad(p.lat), lng1 = rad(p.lng);
+  const lat2 = Math.asin(Math.sin(lat1) * Math.cos(d) + Math.cos(lat1) * Math.sin(d) * Math.cos(b));
+  const lng2 = lng1 + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(lat1), Math.cos(d) - Math.sin(lat1) * Math.sin(lat2));
+  return { lat: deg(lat2), lng: deg(lng2) };
+}
+const angleDiff = (a, b) => ((a - b + 540) % 360) - 180; // -180..180
+
+const game = {
+  pano: null, sv: null, map: null, meCircle: null, areaCircle: null,
+  spots: [], idx: 0, hints: 0, startTime: 0, timerId: 0,
+  foundOpen: false, near: false, lastDist: null,
+  sound: true, compassTimer: 0, mapOpen: false, running: false
+};
+
+// Put the Santa drawing everywhere it is used.
+const santaMarkup = $('santaSvg').innerHTML;
+$('santa').innerHTML = santaMarkup;
+document.querySelectorAll('[data-santa]').forEach((el) => { el.innerHTML = santaMarkup; });
+
+const RESTING_MSG = 'Find Santa is taking a little break. Please check back soon!';
+
+function setStatus(msg, isError) {
+  $('status').textContent = msg || '';
+  $('status').classList.toggle('error', !!isError);
+}
+
+function showFatal(msg) {
+  game.running = false;
+  clearInterval(game.timerId);
+  ['cluePanel', 'controlPanel', 'minimapWrap', 'foundScreen', 'winScreen', 'sleigh'].forEach((id) => { $(id).hidden = true; });
+  $('santa').hidden = true;
+  $('compass').hidden = true;
+  $('startScreen').hidden = false;
+  $('startBtn').disabled = false;
+  setStatus(msg, true);
+}
+
+// Show unexpected problems on screen so they can be reported.
+function showProblem(msg) {
+  if (!$('startScreen').hidden) { setStatus(msg, true); return; }
+  $('problem').textContent = '⚠️ ' + msg;
+  $('problem').hidden = false;
+}
+window.addEventListener('error', (e) => {
+  // Only report errors from this page, not Google's own scripts.
+  if (e.filename && !/maps\.googleapis|gstatic/.test(e.filename)) showProblem('Something went wrong: ' + e.message);
+});
+window.addEventListener('unhandledrejection', (e) => {
+  const r = e.reason;
+  showProblem('Something went wrong: ' + (r && r.message ? r.message : String(r)));
+  $('startBtn').disabled = false;
+});
+
+// ---- load Google Maps ----
+function loadMaps(key) {
+  if (window.google && google.maps && google.maps.StreetViewPanorama) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    window.__findSantaMapsReady = resolve;
+    window.gm_authFailure = () => showFatal(RESTING_MSG);
+    const s = document.createElement('script');
+    s.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(key) +
+            '&v=weekly&loading=async&callback=__findSantaMapsReady';
+    s.async = true;
+    s.onerror = () => reject(new Error('Could not reach Google Maps. Check the internet connection and try again.'));
+    document.head.appendChild(s);
+  });
+}
+
+// Find the closest Street View picture to a point.
+async function snap(point, radius) {
+  try {
+    const res = await game.sv.getPanorama({
+      location: point,
+      radius,
+      source: google.maps.StreetViewSource ? google.maps.StreetViewSource.OUTDOOR : undefined,
+      preference: google.maps.StreetViewPreference ? google.maps.StreetViewPreference.NEAREST : undefined
+    });
+    return toLL(res.data.location.latLng);
+  } catch {
+    return null;
+  }
+}
+
+// Find a street about `meters` from `target`, trying the preferred direction first,
+// then other directions, so we never land in a field or the river.
+async function streetAround(target, meters, preferredBearing) {
+  for (let i = 0; i < 8; i++) {
+    const brg = (preferredBearing + i * 135) % 360; // jump around the compass
+    const spot = await snap(offset(target, meters, brg), 60);
+    if (spot) {
+      const d = distance(spot, target);
+      if (d >= meters - 40 && d <= meters + 40) return spot;
+    }
+  }
+  return null;
+}
+
+// Pick a different starting street each game, about 400-500 feet from the first stop.
+async function pickStart(target) {
+  return (await streetAround(target, START_DISTANCE_M, Math.random() * 360)) ||
+    (await snap(START, 120)) || (await snap(START, 300)); // fallback: center of the village
+}
+
+// ---- start ----
+$('startBtn').addEventListener('click', startGame);
+
+async function startGame() {
+  unlockAudio();
+  if (!API_KEY && !(window.google && google.maps)) { setStatus(RESTING_MSG, true); return; }
+
+  $('startBtn').disabled = true;
+  setStatus('Loading the streets of Saint Louisville…');
+  try {
+    await loadMaps(API_KEY);
+  } catch (e) {
+    showFatal(e.message);
+    return;
+  }
+  if (!game.sv) game.sv = new google.maps.StreetViewService();
+
+  // Look near each place first; if Street View has no picture there, look a bit farther out.
+  const snapNear = async (p) => (await snap(p, 120)) || (await snap(p, 300));
+  const snapped = await Promise.all(STOPS.map(snapNear));
+  game.spots = STOPS
+    .map((s, i) => snapped[i] && {
+      ...s,
+      spot: snapped[i],
+      // Where Santa stands: at the place itself when it is a short way off the road,
+      // otherwise a few steps from the Street View spot.
+      stand: (distance(snapped[i], s) >= 10 && distance(snapped[i], s) <= 40)
+        ? { lat: s.lat, lng: s.lng }
+        : offset(snapped[i], 12, Math.random() * 360),
+      // Rough search circle for the map: not centered exactly on Santa.
+      area: offset(snapped[i], Math.random() * 50, Math.random() * 360)
+    })
+    .filter(Boolean);
+
+  const startSpot = game.spots.length ? await pickStart(game.spots[0].spot) : null;
+  if (!startSpot || game.spots.length === 0) {
+    showFatal('Street View pictures could not be found for the village. Try again in a minute.');
+    return;
+  }
+
+  game.idx = 0;
+  game.hints = 0;
+  game.foundOpen = false;
+  game.near = false;
+  game.lastDist = null;
+  game.running = true;
+
+  const firstHeading = Math.random() * 360; // face a random way, so you have to look around
+  if (!game.pano) {
+    game.pano = new google.maps.StreetViewPanorama($('pano'), {
+      position: startSpot,
+      pov: { heading: firstHeading, pitch: 0 },
+      zoom: 1,
+      visible: true,
+      addressControl: false,
+      fullscreenControl: false,
+      enableCloseButton: false,
+      motionTracking: false,
+      motionTrackingControl: false,
+      showRoadLabels: true,
+      zoomControl: true,
+      panControl: true,
+      linksControl: true,
+      clickToGo: true
+    });
+    ['position_changed', 'pov_changed', 'zoom_changed'].forEach((ev) => game.pano.addListener(ev, update));
+    game.pano.addListener('status_changed', () => {
+      const st = game.pano.getStatus && game.pano.getStatus();
+      if (st && st !== 'OK') showProblem('Street View could not show a picture here (' + st + ').');
+    });
+    window.addEventListener('resize', update);
+  } else {
+    game.pano.setPosition(startSpot);
+    game.pano.setPov({ heading: firstHeading, pitch: 0 });
+  }
+  if (game.pano.setVisible) game.pano.setVisible(true);
+
+  $('startScreen').hidden = true;
+  $('winScreen').hidden = true;
+  $('cluePanel').hidden = false;
+  $('controlPanel').hidden = false;
+  $('startBtn').disabled = false;
+  setStatus('');
+
+  game.startTime = Date.now();
+  clearInterval(game.timerId);
+  game.timerId = setInterval(tickTimer, 1000);
+  tickTimer();
+  showStop();
+  update();
+}
+
+function fmtTime(ms) {
+  const s = Math.floor(ms / 1000);
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function tickTimer() { $('timer').textContent = '⏱ ' + fmtTime(Date.now() - game.startTime); }
+
+function showStop() {
+  const t = game.spots[game.idx];
+  $('stopLabel').textContent = 'Clue ' + (game.idx + 1) + ' of ' + game.spots.length;
+  $('clueText').textContent = t.clue;
+  $('hintText').hidden = true;
+  $('compass').hidden = true;
+  game.lastDist = null;
+  if (game.areaCircle) game.areaCircle.setCenter(t.area);
+}
+
+// ---- every move / look ----
+const LEVELS = [
+  { min: 400, label: '🥶 Freezing', color: '#5aa9e6' },
+  { min: 250, label: '❄️ Cold', color: '#7cc3f0' },
+  { min: 140, label: '🙂 Getting warmer', color: '#f4c430' },
+  { min: FIND_RADIUS_M, label: '🔥 Warm!', color: '#f08a24' },
+  { min: 0, label: '🔥🔥 Hot! Look around for Santa!', color: '#d62828' }
+];
+
+function update() {
+  if (!game.running || !game.pano || game.idx >= game.spots.length) return;
+  const pos = game.pano.getPosition();
+  if (!pos) return;
+  const me = toLL(pos);
+  const t = game.spots[game.idx];
+  const d = distance(me, t.spot);
+
+  const level = LEVELS.find((l) => d >= l.min);
+  $('warmth').textContent = level.label;
+  $('bar').style.width = Math.max(5, Math.min(100, (1 - d / 500) * 100)) + '%';
+  $('bar').style.background = level.color;
+  const feet = Math.round(d * 3.281 / 10) * 10;
+  $('dist').textContent = d <= FIND_RADIUS_M ? 'Santa is right around here!' : 'Santa is about ' + feet.toLocaleString() + ' feet away';
+
+  if (game.lastDist !== null && Math.abs(d - game.lastDist) > 2) {
+    $('trend').textContent = d < game.lastDist ? '⬆ warmer' : '⬇ colder';
+  }
+  game.lastDist = d;
+
+  const loc = game.pano.getLocation && game.pano.getLocation();
+  $('where').textContent = loc && loc.description ? '📍 ' + loc.description : '';
+
+  const near = d <= FIND_RADIUS_M;
+  if (near && !game.near) chime('near');
+  game.near = near;
+
+  placeSanta(me, t, near);
+  if (!$('compass').hidden) pointCompass(me, t);
+  if (game.mapOpen && game.meCircle) { game.meCircle.setCenter(me); game.map.panTo(me); }
+}
+
+// Draw Santa standing at his spot, as seen from where the player stands.
+function placeSanta(me, t, near) {
+  const el = $('santa');
+  if (!near || game.foundOpen) { el.hidden = true; return; }
+
+  const d = Math.max(distance(me, t.stand), 6);
+  const heading = bearing(me, t.stand);
+
+  const pov = game.pano.getPov();
+  const zoom = game.pano.getZoom ? (game.pano.getZoom() ?? 1) : 1;
+  const w = window.innerWidth, h = window.innerHeight;
+  const hfov = rad(Math.min(120, 180 / Math.pow(2, zoom)));
+  const tanH = Math.tan(hfov / 2);
+  const tanV = tanH * h / w;
+
+  const dh = rad(angleDiff(heading, pov.heading));
+  if (Math.abs(dh) > Math.min(hfov / 2 + 0.15, 1.3)) { el.hidden = true; return; }
+
+  const camHeight = 2.5, santaHeight = 1.9;
+  const pitch = rad(pov.pitch || 0);
+  const footPitch = Math.atan(-camHeight / d);
+  const headPitch = Math.atan((santaHeight - camHeight) / d);
+  const x = w / 2 + (w / 2) * Math.tan(dh) / tanH;
+  const yFoot = h / 2 - (h / 2) * Math.tan(footPitch - pitch) / tanV;
+  const yHead = h / 2 - (h / 2) * Math.tan(headPitch - pitch) / tanV;
+  const size = Math.max(110, Math.min(h * 0.6, yFoot - yHead));
+  const width = size * 120 / 170;
+
+  el.style.height = size + 'px';
+  el.style.width = width + 'px';
+  el.style.left = (x - width / 2) + 'px';
+  el.style.top = Math.min(yFoot - size, h - size - 10) + 'px';
+  el.hidden = false;
+}
+
+function pointCompass(me, t) {
+  const turn = angleDiff(bearing(me, t.spot), game.pano.getPov().heading);
+  $('compass').style.transform = 'rotate(' + turn + 'deg)';
+}
+
+// ---- buttons ----
+$('hintBtn').addEventListener('click', () => {
+  if (!game.running || game.foundOpen) return;
+  game.hints++;
+  const t = game.spots[game.idx];
+  $('hintText').textContent = '💡 ' + t.hint;
+  $('hintText').hidden = false;
+  $('compass').hidden = false;
+  pointCompass(toLL(game.pano.getPosition()), t);
+  clearTimeout(game.compassTimer);
+  game.compassTimer = setTimeout(() => { $('compass').hidden = true; }, 6000);
+});
+
+$('mapBtn').addEventListener('click', () => {
+  game.mapOpen = !game.mapOpen;
+  $('mapBtn').setAttribute('aria-pressed', String(game.mapOpen));
+  $('minimapWrap').hidden = !game.mapOpen;
+  if (!game.mapOpen) return;
+  const me = toLL(game.pano.getPosition());
+  if (!game.map) {
+    game.map = new google.maps.Map($('minimap'), {
+      center: me, zoom: 17, disableDefaultUI: true, gestureHandling: 'greedy',
+      clickableIcons: false, streetViewControl: false
+    });
+    game.areaCircle = new google.maps.Circle({
+      map: game.map, center: game.spots[game.idx].area, radius: 100,
+      strokeColor: '#d62828', strokeWeight: 2, fillColor: '#d62828', fillOpacity: .15, clickable: false
+    });
+    game.meCircle = new google.maps.Circle({
+      map: game.map, center: me, radius: 9,
+      strokeColor: '#ffffff', strokeWeight: 3, fillColor: '#1a73e8', fillOpacity: 1, clickable: false
+    });
+  }
+  game.meCircle.setCenter(me);
+  game.areaCircle.setCenter(game.spots[game.idx].area);
+  game.map.panTo(me);
+});
+
+$('soundBtn').addEventListener('click', () => {
+  game.sound = !game.sound;
+  $('soundBtn').setAttribute('aria-pressed', String(game.sound));
+  $('soundBtn').textContent = game.sound ? '🔔 Sound on' : '🔕 Sound off';
+});
+
+// ---- catching Santa ----
+$('santa').addEventListener('click', () => {
+  if (!game.near || game.foundOpen) return;
+  game.foundOpen = true;
+  $('santa').hidden = true;
+  $('compass').hidden = true;
+  chime('found');
+  const t = game.spots[game.idx];
+  const last = game.idx === game.spots.length - 1;
+  $('foundCount').textContent = '🎁 ' + (game.idx + 1) + ' of ' + game.spots.length + ' found';
+  $('foundTitle').textContent = 'Ho ho ho! You found me at ' + t.name + '!';
+  $('foundText').textContent = t.found;
+  $('nextBtn').textContent = last ? 'See how you did 🎉' : 'Hop in the sleigh to the next clue 🛷';
+  $('foundScreen').hidden = false;
+  $('nextBtn').focus();
+});
+
+$('nextBtn').addEventListener('click', async () => {
+  $('foundScreen').hidden = true;
+  game.idx++;
+  if (game.idx >= game.spots.length) { win(); return; }
+
+  const me = toLL(game.pano.getPosition());
+  const t = game.spots[game.idx];
+  if (distance(me, t.spot) > SLEIGH_DROP_M + 40) {
+    $('sleigh').hidden = false;
+    // Land roughly on your side of the next stop, give or take, so each game is a bit different.
+    const preferred = (bearing(t.spot, me) + (Math.random() * 180 - 90) + 360) % 360;
+    const [dropSpot] = await Promise.all([streetAround(t.spot, SLEIGH_DROP_M, preferred), wait(1700)]);
+    if (dropSpot) {
+      game.pano.setPosition(dropSpot);
+      game.pano.setPov({ heading: Math.random() * 360, pitch: 0 });
+    }
+    $('sleigh').hidden = true;
+  }
+  game.foundOpen = false;
+  game.near = false;
+  showStop();
+  update();
+});
+
+function wait(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+function win() {
+  game.running = false;
+  clearInterval(game.timerId);
+  $('cluePanel').hidden = true;
+  $('controlPanel').hidden = true;
+  $('minimapWrap').hidden = true;
+  game.mapOpen = false;
+  $('mapBtn').setAttribute('aria-pressed', 'false');
+  $('winTime').textContent = fmtTime(Date.now() - game.startTime);
+  $('winHints').textContent = game.hints;
+  $('winText').textContent = game.hints === 0
+    ? 'No hints at all! You must be one of Santa’s top elves.'
+    : 'Great job, elf! Santa’s reindeer are ready to fly.';
+  $('winScreen').hidden = false;
+  chime('found');
+  $('againBtn').focus();
+}
+$('againBtn').addEventListener('click', startGame);
+
+// ---- jingle bells (tiny synthesized chime, no files needed) ----
+let audioCtx = null;
+function unlockAudio() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch { audioCtx = null; }
+}
+function chime(kind) {
+  if (!game.sound || !audioCtx) return;
+  const notes = kind === 'found' ? [784, 988, 1175, 1568] : [1175, 1568];
+  notes.forEach((f, i) => {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    const t0 = audioCtx.currentTime + i * 0.12;
+    o.type = 'triangle';
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.22, t0 + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.5);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(t0);
+    o.stop(t0 + 0.55);
+  });
+}
+
+// ---- falling snow ----
+(function snow() {
+  const c = $('snow'), ctx = c.getContext('2d');
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let flakes = [];
+  const make = (anywhere) => ({
+    x: Math.random() * c.width, y: anywhere ? Math.random() * c.height : -5,
+    r: 1 + Math.random() * 2.4, s: 0.4 + Math.random() * 1.1, w: Math.random() * 6.28
+  });
+  function size() {
+    c.width = window.innerWidth;
+    c.height = window.innerHeight;
+    const n = reduce ? 0 : Math.min(160, Math.round(c.width * c.height / 9000));
+    flakes = Array.from({ length: n }, () => make(true));
+  }
+  function tick() {
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    for (const f of flakes) {
+      f.y += f.s; f.w += 0.01; f.x += Math.sin(f.w) * 0.4;
+      if (f.y > c.height + 5) Object.assign(f, make(false));
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, 6.283);
+      ctx.fill();
+    }
+    requestAnimationFrame(tick);
+  }
+  window.addEventListener('resize', size);
+  size();
+  if (flakes.length) tick();
+})();
+</script>
+</body>
+</html>

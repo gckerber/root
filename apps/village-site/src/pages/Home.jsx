@@ -12,6 +12,7 @@ import { seasonEndDate } from '../theme/seasons'
 import BulletinBoard from '../components/BulletinBoard'
 import { SurveyPromo } from '../survey/SurveyBanner'
 import { activeNotices } from '../utils/bulletin'
+import { FIND_SANTA_URL, isSantaSeason } from '../utils/findSanta'
 
 // ─── Design tokens (all driven by the active season, see src/theme/seasons.js) ──
 const PRIMARY = 'var(--c-primary)'
@@ -330,6 +331,15 @@ export default function Home() {
       {nothingUpcoming && (
         <p style={{ padding: '1rem var(--px) 2.5rem', color: SLATE }}>
           No upcoming events are scheduled right now. Check back soon!
+          {isSantaSeason() && (
+            <>
+              {' '}In the meantime,{' '}
+              <a href={FIND_SANTA_URL} style={{ color: PRIMARY, fontWeight: 700, textDecoration: 'underline' }}>
+                play Find Santa in Saint Louisville 🎅
+              </a>
+              , a holiday game where you walk our streets in Street View.
+            </>
+          )}
         </p>
       )}
 

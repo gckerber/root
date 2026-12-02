@@ -60,6 +60,8 @@ jobs:
         working-directory: apps/village-site
         env:
           VITE_API_BASE_URL: 'https://func-village-prod.azurewebsites.net'
+          # Browser key for the Find Santa game; restricted in Google Cloud to the village website.
+          VITE_GOOGLE_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_KEY }}
         run: npm run build
 
       - name: Install API dependencies
