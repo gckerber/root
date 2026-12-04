@@ -1,6 +1,6 @@
 // src/pages/Dashboard.jsx
 import { NavLink } from 'react-router-dom'
-import { Image, Users, FileText, Megaphone, BookOpen, Calendar, Camera, ArrowRight } from 'lucide-react'
+import { Image, Users, FileText, Megaphone, BookOpen, Calendar, Camera, Gift, ArrowRight } from 'lucide-react'
 
 const SECTIONS = [
   {
@@ -72,6 +72,16 @@ const SECTIONS = [
     border: 'border-teal-600/20',
     iconColor: 'text-teal-400',
     tip: 'Add captions and years to help residents recognize photos',
+  },
+  {
+    to: '/find-santa',
+    icon: Gift,
+    label: 'Find Santa',
+    desc: 'See how many times the holiday game has been played',
+    color: 'from-red-600/20 to-red-600/5',
+    border: 'border-red-600/20',
+    iconColor: 'text-red-400',
+    tip: 'Daily totals for games started, Santas found, and games finished',
   },
 ]
 

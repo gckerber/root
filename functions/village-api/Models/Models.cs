@@ -376,6 +376,27 @@ public class PageCounter
     public string UpdatedAt { get; set; } = DateTime.UtcNow.ToString("o");
 }
 
+// One day's anonymous Find Santa totals. Lives in the existing "settings" container.
+public class FindSantaDay
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = string.Empty;
+    [JsonPropertyName("partitionKey")]
+    public string PartitionKey { get; set; } = "settings";
+    [JsonPropertyName("kind")]
+    public string Kind { get; set; } = "find-santa-day";
+    [JsonPropertyName("date")]
+    public string Date { get; set; } = string.Empty;
+    [JsonPropertyName("plays")]
+    public long Plays { get; set; }
+    [JsonPropertyName("santasFound")]
+    public long SantasFound { get; set; }
+    [JsonPropertyName("completions")]
+    public long Completions { get; set; }
+    [JsonPropertyName("updatedAt")]
+    public string UpdatedAt { get; set; } = string.Empty;
+}
+
 public class PdLink
 {
     [JsonPropertyName("id")]

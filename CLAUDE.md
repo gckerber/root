@@ -118,6 +118,34 @@ az cosmosdb sql container create --account-name cosmos-slv-prod-fs7n7vaxa4ywc --
 
 ---
 
+## Find Santa play counts
+
+The holiday game at `/find-santa` reports anonymous totals to the existing Function App. No new environment variables or Azure app settings are required. `COSMOS_CONNECTION_STRING` and `ADMIN_API_KEY` are the same settings the API already uses.
+
+What is counted:
+- **Games started** — the streets finished loading after Start (or Play again). Opening the page is not a play.
+- **Santas found** — each time a player catches Santa.
+- **Games finished** — the player found all five.
+
+The browser sends only `{ "event": "start" | "found" | "complete" }`. No name, cookie, or other personal data is stored. The server may remember a connection address in memory for a few minutes so rapid repeats are not counted; that address is not saved.
+
+Storage (existing container, same one as the Fun Stuff visit counter):
+- Database `villagedb`, container `settings`, partition key path `/partitionKey`, partition value `settings`
+- One document per Eastern Time day, id `find-santa-YYYY-MM-DD`, with `plays`, `santasFound`, and `completions`
+
+If that container is ever missing:
+
+```powershell
+az cosmosdb sql container create --account-name cosmos-slv-prod-fs7n7vaxa4ywc --resource-group rg-saintlouisville-prod --database-name villagedb --name settings --partition-key-path "/partitionKey"
+```
+
+How to view the counts:
+- Admin site, path `/find-santa`, after signing in with the village admin or full admin account (the same login as minutes and ordinances). Police-only accounts do not see this page.
+- Or `GET https://func-village-prod.azurewebsites.net/api/find-santa` with header `x-admin-key`.
+- `POST /api/find-santa` only increments those three counters. There is no request that resets them.
+
+The village page must be allowed to call the Function App. `apps/village-site/staticwebapp.config.json` includes `https://*.azurewebsites.net` in the Find Santa Content-Security-Policy `connect-src`.
+
 ## Git / Deploy Notes
 - All 4 apps deploy via GitHub Actions on push to `main`
 - Azure/static-web-apps-deploy **only v1 exists** (v2/v3 do not) — do not upgrade
