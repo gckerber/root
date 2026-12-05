@@ -5,6 +5,7 @@
 // There is no update or delete: the counts cannot be reset through the API.
 using System.Collections.Concurrent;
 using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 using Microsoft.Azure.Cosmos;
 using Microsoft.Azure.Functions.Worker;
@@ -167,46 +168,30 @@ public class FindSantaFunctions : FunctionBase
     // It is never written to Cosmos or returned to the admin page.
     private static string ClientKey(HttpRequestData req)
     {
-        // The Functions host records the real connection in X-Original-For and
-        // drops a caller-supplied X-Forwarded-For, so that header is only a fallback.
-        var original = HeaderAddress(req, "X-Original-For");
-        if (original != null) return original;
-        var forwarded = HeaderAddress(req, "X-Forwarded-For");
-        if (forwarded != null) return forwarded;
-
-        var remote = req.FunctionContext.GetHttpContext()?.Connection.RemoteIpAddress;
-        if (remote != null)
-        {
-            if (remote.IsIPv4MappedToIPv6) remote = remote.MapToIPv4();
-            return remote.ToString();
-        }
-        return "unknown";
+        var http = req.FunctionContext.GetHttpContext();
+        // On this host the worker's socket and X-Original-For are often 127.0.0.1.
+        // A public RemoteIpAddress or CLIENT-IP is the visitor. A caller-supplied
+        // X-Forwarded-For is ignored, because the first value can be spoofed.
+        return FindSantaClient.Key(
+            http?.Connection.RemoteIpAddress,
+            HeaderRaw(req, "CLIENT-IP"),
+            HeaderRaw(req, "X-Original-For"));
     }
 
-    private static string? HeaderAddress(HttpRequestData req, string name)
+    private static string? HeaderRaw(HttpRequestData req, string name)
     {
         var http = req.FunctionContext.GetHttpContext();
         if (http != null && http.Request.Headers.TryGetValue(name, out var value))
         {
-            var parsed = FirstAddress(value.ToString());
-            if (parsed != null) return parsed;
+            var text = value.ToString();
+            if (!string.IsNullOrWhiteSpace(text)) return text;
         }
         if (req.Headers.TryGetValues(name, out var values))
-            return FirstAddress(values.FirstOrDefault());
+        {
+            var text = values.FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(text)) return text;
+        }
         return null;
-    }
-
-    private static string? FirstAddress(string? raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw)) return null;
-        var first = raw.Split(',')[0].Trim();
-        if (first.Length == 0) return null;
-        if (first.StartsWith('[') && first.Contains("]:", StringComparison.Ordinal))
-            return first[1..first.IndexOf("]:", StringComparison.Ordinal)];
-        var colon = first.LastIndexOf(':');
-        if (colon > 0 && first.IndexOf(':') == colon && int.TryParse(first[(colon + 1)..], out _))
-            first = first[..colon];
-        return first;
     }
 
     private sealed class EventBody
@@ -289,13 +274,78 @@ public static class FindSantaCounter
     }
 }
 
-// Per-connection limit. Caps and a short gap stop a script, without dropping a
-// real game that takes a long time to walk between Santas.
+// Picks a per-visitor address for the rate limit. Loopback and private
+// addresses are not visitors on this host, so they fall through to "unknown".
+public static class FindSantaClient
+{
+    public static string Key(IPAddress? remote, string? clientIp, string? originalFor)
+    {
+        return FormatPublic(remote)
+            ?? FormatPublic(clientIp)
+            ?? FormatPublic(originalFor)
+            ?? "unknown";
+    }
+
+    private static string? FormatPublic(IPAddress? ip)
+    {
+        if (ip == null) return null;
+        if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+        if (!IsPublic(ip)) return null;
+        return ip.ToString();
+    }
+
+    private static string? FormatPublic(string? raw)
+    {
+        var text = LastAddress(raw);
+        if (text == null || !IPAddress.TryParse(text, out var ip)) return null;
+        return FormatPublic(ip);
+    }
+
+    // The last address is the one a proxy appended. The first can be spoofed.
+    private static string? LastAddress(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        var parts = raw.Split(',');
+        var last = parts[parts.Length - 1].Trim();
+        if (last.Length == 0) return null;
+        if (last.StartsWith('[') && last.Contains("]:", StringComparison.Ordinal))
+            return last[1..last.IndexOf("]:", StringComparison.Ordinal)];
+        var colon = last.LastIndexOf(':');
+        if (colon > 0 && last.IndexOf(':') == colon && int.TryParse(last[(colon + 1)..], out _))
+            last = last[..colon];
+        return last;
+    }
+
+    private static bool IsPublic(IPAddress ip)
+    {
+        if (IPAddress.IsLoopback(ip)) return false;
+        if (ip.Equals(IPAddress.Any) || ip.Equals(IPAddress.IPv6Any)) return false;
+        if (ip.IsIPv6LinkLocal) return false;
+
+        if (ip.AddressFamily == AddressFamily.InterNetworkV6)
+        {
+            var b = ip.GetAddressBytes();
+            if ((b[0] & 0xfe) == 0xfc) return false; // unique local fc00::/7
+            return true;
+        }
+
+        var v4 = ip.GetAddressBytes();
+        if (v4[0] == 10) return false;
+        if (v4[0] == 172 && v4[1] >= 16 && v4[1] <= 31) return false;
+        if (v4[0] == 192 && v4[1] == 168) return false;
+        if (v4[0] == 169 && v4[1] == 254) return false;
+        if (v4[0] == 100 && v4[1] >= 64 && v4[1] <= 127) return false; // carrier NAT
+        return true;
+    }
+}
+
+// Per-connection limit. A short gap applies only to a repeat of the same event,
+// so catching Santa and finishing the game in the same moment both count.
 public sealed class FindSantaGate
 {
     private readonly Queue<Hit> _hits = new();
+    private readonly Dictionary<string, DateTime> _lastByEvent = new();
     private readonly object _lock = new();
-    private DateTime _lastAt;
     private readonly record struct Hit(DateTime At, string Event);
 
     public bool Allow(string ev, DateTime utcNow)
@@ -303,9 +353,7 @@ public sealed class FindSantaGate
         lock (_lock)
         {
             DropOlderThan(utcNow, TimeSpan.FromMinutes(10));
-            // Two seconds blocks a tight loop. A second person on the same
-            // connection can still start a moment later.
-            if (_lastAt != default && (utcNow - _lastAt).TotalSeconds < 2) return false;
+            if (_lastByEvent.TryGetValue(ev, out var last) && (utcNow - last).TotalSeconds < 2) return false;
 
             var starts = 0;
             var found = 0;
@@ -326,7 +374,7 @@ public sealed class FindSantaGate
             };
             if (!ok) return false;
             _hits.Enqueue(new Hit(utcNow, ev));
-            _lastAt = utcNow;
+            _lastByEvent[ev] = utcNow;
             return true;
         }
     }

@@ -165,7 +165,7 @@ export default function Layout() {
       )}
 
       {/* Main content */}
-      <div className="flex-grow lg:ml-64 min-h-screen flex flex-col">
+      <div className="flex-grow lg:ml-64 min-h-screen min-w-0 flex flex-col">
         {/* Top bar */}
         <header className="sticky top-0 z-20 bg-slate-950/80 backdrop-blur-md border-b border-slate-800 px-6 py-4 flex items-center gap-4">
           <button

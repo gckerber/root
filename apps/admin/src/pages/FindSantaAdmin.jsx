@@ -38,6 +38,7 @@ export default function FindSantaAdmin() {
       if (!res.ok) throw new Error(body.message || `Could not load counts (HTTP ${res.status})`)
       setData(body)
     } catch (err) {
+      setData(null)
       setError(err.message || 'Could not load counts')
       toast(err.message || 'Could not load counts', 'error')
     }
@@ -48,6 +49,7 @@ export default function FindSantaAdmin() {
 
   const totals = data?.totals || empty
   const today = data?.todayCounts || empty
+  const ready = !error && data
 
   return (
     <div className="max-w-3xl">
@@ -69,6 +71,12 @@ export default function FindSantaAdmin() {
         <div className="card p-4 mb-4 border-red-600/30 text-red-300 text-sm">{error}</div>
       )}
 
+      {!ready && !error && (
+        <p className="text-slate-500 text-sm">Loading counts…</p>
+      )}
+
+      {ready && (
+      <>
       <div className="grid sm:grid-cols-3 gap-4 mb-4">
         <Stat label="Games started" value={totals.plays} hint="Someone pressed Start and the streets loaded" />
         <Stat label="Santas found" value={totals.santasFound} hint="Each time a player catches Santa" />
@@ -128,6 +136,8 @@ export default function FindSantaAdmin() {
         are ignored. These numbers cannot be reset from this page.
         {data?.storage === 'memory' && ' The database is not connected, so these numbers are only on this server and will disappear when it restarts.'}
       </p>
+      </>
+      )}
     </div>
   )
 }

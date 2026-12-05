@@ -1,6 +1,9 @@
 // src/pages/Dashboard.jsx
 import { NavLink } from 'react-router-dom'
 import { Image, Users, FileText, Megaphone, BookOpen, Calendar, Camera, Gift, ArrowRight } from 'lucide-react'
+import { useAuth } from '../utils/context'
+
+const VILLAGE = ['admin', 'village']
 
 const SECTIONS = [
   {
@@ -82,10 +85,14 @@ const SECTIONS = [
     border: 'border-red-600/20',
     iconColor: 'text-red-400',
     tip: 'Daily totals for games started, Santas found, and games finished',
+    roles: VILLAGE,
   },
 ]
 
 export default function Dashboard() {
+  const { role } = useAuth()
+  const sections = SECTIONS.filter((s) => !s.roles || s.roles.includes(role))
+
   return (
     <div>
       <div className="mb-8">
@@ -94,7 +101,7 @@ export default function Dashboard() {
       </div>
 
       <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
-        {SECTIONS.map(({ to, icon: Icon, label, desc, color, border, iconColor, tip }) => (
+        {sections.map(({ to, icon: Icon, label, desc, color, border, iconColor, tip }) => (
           <NavLink
             key={to}
             to={to}
