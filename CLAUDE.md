@@ -127,7 +127,13 @@ What is counted:
 - **Santas found** — each time a player catches Santa.
 - **Games finished** — the player found all five.
 
-The browser sends only `{ "event": "start" | "found" | "complete" }`. No name, cookie, or other personal data is stored. The server may remember a connection address in memory for a few minutes so rapid repeats are not counted; that address is not saved.
+The browser sends only `{ "event": "start" | "found" | "complete" }`. No name, cookie, or other personal data is stored. The game page itself ignores double clicks and repeat finds.
+
+Limits on the server (in memory only):
+- **Per address:** at most 150 starts, 750 finds, and 150 finishes in any 10 minutes. These are high on purpose, because a home, school, or library can put many players behind one address.
+- **Everyone together:** at most 600 counted events a minute. This bounds how fast the totals can be inflated, even by a caller faking addresses.
+- The address comes from the connection, or from the **last** `X-Forwarded-For` entry (the one Azure's front end appends). Caller-supplied headers such as `CLIENT-IP` are not trusted.
+- An address is forgotten after it has been quiet for 10 minutes. It is never saved to Cosmos or shown in the admin page.
 
 Storage (existing container, same one as the Fun Stuff visit counter):
 - Database `villagedb`, container `settings`, partition key path `/partitionKey`, partition value `settings`
@@ -144,7 +150,7 @@ How to view the counts:
 - Or `GET https://func-village-prod.azurewebsites.net/api/find-santa` with header `x-admin-key`.
 - `POST /api/find-santa` only increments those three counters. There is no request that resets them.
 
-The village page must be allowed to call the Function App. `apps/village-site/staticwebapp.config.json` includes `https://*.azurewebsites.net` in the Find Santa Content-Security-Policy `connect-src`.
+The village page must be allowed to call the Function App. `apps/village-site/staticwebapp.config.json` includes `https://func-village-prod.azurewebsites.net` (only that host, not a wildcard) in the Find Santa Content-Security-Policy `connect-src`.
 
 ## Git / Deploy Notes
 - All 4 apps deploy via GitHub Actions on push to `main`

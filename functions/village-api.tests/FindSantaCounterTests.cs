@@ -30,68 +30,68 @@ public class FindSantaCounterTests
     }
 
     [Fact]
-    public void Gate_drops_rapid_repeats_and_still_counts_a_slow_game()
+    public void Gate_counts_a_whole_classroom_starting_at_once()
     {
+        // 25 players behind one school address press Start in the same second.
         var gate = new FindSantaGate();
         var t = new DateTime(2026, 12, 4, 18, 0, 0, DateTimeKind.Utc);
-
-        Assert.True(gate.Allow("start", t));
-        Assert.False(gate.Allow("start", t.AddSeconds(1)));
-        // A different event does not have to wait out the repeat gap.
-        Assert.True(gate.Allow("found", t.AddSeconds(1)));
-
-        // Finds can arrive long after the start. A walk around the village is not a replay.
-        t = t.AddMinutes(25);
-        for (var i = 0; i < 5; i++)
-        {
-            Assert.True(gate.Allow("found", t));
-            t = t.AddSeconds(2);
-        }
-        Assert.True(gate.Allow("complete", t));
-        Assert.False(gate.Allow("complete", t.AddSeconds(1)));
-        Assert.True(gate.Allow("start", t.AddSeconds(2.1)));
+        for (var i = 0; i < 25; i++) Assert.True(gate.Allow("start", t));
+        for (var i = 0; i < 25; i++) Assert.True(gate.Allow("found", t));
+        for (var i = 0; i < 25; i++) Assert.True(gate.Allow("complete", t));
     }
 
     [Fact]
-    public void Gate_caps_a_burst_of_finds()
+    public void Gate_caps_each_event_within_ten_minutes_then_recovers()
     {
         var gate = new FindSantaGate();
         var t = new DateTime(2026, 12, 4, 18, 0, 0, DateTimeKind.Utc);
-        for (var i = 0; i < 80; i++)
-        {
-            Assert.True(gate.Allow("found", t));
-            t = t.AddSeconds(2.1);
-        }
-        Assert.False(gate.Allow("found", t));
+        for (var i = 0; i < FindSantaGate.MaxStarts; i++) Assert.True(gate.Allow("start", t));
+        Assert.False(gate.Allow("start", t.AddMinutes(9)));
+
+        // Other events have their own caps.
+        Assert.True(gate.Allow("found", t.AddMinutes(9)));
+
+        // After the window passes, starts count again.
+        Assert.True(gate.Allow("start", t.AddMinutes(10).AddSeconds(1)));
     }
 
     [Fact]
-    public void Gate_counts_a_finish_immediately_after_the_last_find()
+    public void Gate_reports_when_it_has_been_idle()
     {
         var gate = new FindSantaGate();
         var t = new DateTime(2026, 12, 4, 18, 0, 0, DateTimeKind.Utc);
-        Assert.True(gate.Allow("found", t));
-        Assert.True(gate.Allow("complete", t));
-        Assert.False(gate.Allow("complete", t.AddSeconds(1)));
+        gate.Allow("start", t);
+        Assert.False(gate.IdleLongerThan(t.AddMinutes(9), TimeSpan.FromMinutes(10)));
+        Assert.True(gate.IdleLongerThan(t.AddMinutes(11), TimeSpan.FromMinutes(10)));
     }
 
     [Fact]
-    public void ClientKey_uses_a_public_address_and_ignores_loopback()
+    public void Global_cap_limits_events_per_minute()
+    {
+        var cap = new FindSantaGate();
+        var t = new DateTime(2026, 12, 4, 18, 0, 0, DateTimeKind.Utc);
+        for (var i = 0; i < 600; i++) Assert.True(cap.AllowFlood(t, 600));
+        Assert.False(cap.AllowFlood(t.AddSeconds(30), 600));
+        Assert.True(cap.AllowFlood(t.AddMinutes(1).AddSeconds(1), 600));
+    }
+
+    [Fact]
+    public void ClientKey_uses_a_public_socket_or_the_last_forwarded_address()
     {
         var visitor = IPAddress.Parse("203.0.113.10");
-        Assert.Equal("203.0.113.10", FindSantaClient.Key(visitor, "198.51.100.4", "127.0.0.1"));
+        Assert.Equal("203.0.113.10", FindSantaClient.Key(visitor, "198.51.100.4"));
 
-        // The worker socket and X-Original-For are loopback. CLIENT-IP is the visitor.
-        Assert.Equal("198.51.100.8", FindSantaClient.Key(IPAddress.Loopback, "198.51.100.8", "127.0.0.1"));
+        // The worker socket is loopback. The address Azure appended (last) is the visitor.
+        Assert.Equal("198.51.100.8", FindSantaClient.Key(IPAddress.Loopback, "198.51.100.8:51234"));
 
         // A spoofed address at the front of the header does not win.
-        Assert.Equal("203.0.113.9", FindSantaClient.Key(IPAddress.Loopback, "1.2.3.4, 203.0.113.9", "127.0.0.1"));
+        Assert.Equal("203.0.113.9", FindSantaClient.Key(IPAddress.Loopback, "1.2.3.4, 203.0.113.9:443"));
 
-        // Nothing public, so every caller shares the loose cap instead of one strict gate.
-        Assert.Equal("unknown", FindSantaClient.Key(IPAddress.Loopback, "127.0.0.1", "::1"));
-        Assert.Equal("unknown", FindSantaClient.Key(IPAddress.Parse("10.1.2.3"), null, "192.168.1.1"));
+        // Nothing public, so the shared global cap is the only limit.
+        Assert.Equal("unknown", FindSantaClient.Key(IPAddress.Loopback, "127.0.0.1"));
+        Assert.Equal("unknown", FindSantaClient.Key(IPAddress.Parse("10.1.2.3"), null));
 
-        Assert.Equal("203.0.113.44", FindSantaClient.Key(IPAddress.IPv6Loopback, null, "203.0.113.44"));
+        Assert.Equal("2001:db8::5", FindSantaClient.Key(IPAddress.IPv6Loopback, "[2001:db8::5]:443"));
     }
 
     [Fact]

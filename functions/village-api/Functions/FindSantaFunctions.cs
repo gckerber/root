@@ -26,7 +26,12 @@ public class FindSantaFunctions : FunctionBase
     // Used only when Cosmos is not configured (local demo). Production writes to Cosmos.
     private static readonly FindSantaMemory Demo = new();
     private static readonly ConcurrentDictionary<string, FindSantaGate> Gates = new();
-    private static readonly FindSantaGate Flood = new();
+    // One cap shared by every caller. It bounds how fast the totals can be pushed up,
+    // and how many per-address gates can exist, even if an address is faked.
+    private static readonly FindSantaGate Global = new();
+    private const int GlobalPerMinute = 600;
+    private static readonly TimeSpan GateIdle = TimeSpan.FromMinutes(10);
+    private static long _nextSweepTicks;
     private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
 
     public FindSantaFunctions(CosmosService cosmos, ILogger<FindSantaFunctions> logger)
@@ -99,13 +104,32 @@ public class FindSantaFunctions : FunctionBase
 
     private static bool Accept(string clientKey, string ev, DateTime utcNow)
     {
-        // No address (local tools, or a proxy that stripped it): don't make every
-        // visitor share one strict bucket. A loose cap still stops a flood.
-        if (clientKey == "unknown") return Flood.AllowFlood(utcNow);
+        // Checked first, so a stream of made-up addresses can create at most
+        // GlobalPerMinute new gates a minute.
+        if (!Global.AllowFlood(utcNow, GlobalPerMinute)) return false;
 
-        if (Gates.Count > 5000) Gates.Clear();
+        // No usable address (local tools, or a proxy that stripped it): the
+        // global cap above is the only limit, so real plays are not hidden.
+        if (clientKey == "unknown") return true;
+
+        SweepIdleGates(utcNow);
         var gate = Gates.GetOrAdd(clientKey, _ => new FindSantaGate());
         return gate.Allow(ev, utcNow);
+    }
+
+    // Forget an address once it has been quiet for GateIdle. Runs at most once a
+    // minute, and only one request does the sweep.
+    private static void SweepIdleGates(DateTime utcNow)
+    {
+        var next = Interlocked.Read(ref _nextSweepTicks);
+        if (utcNow.Ticks < next) return;
+        if (Interlocked.CompareExchange(ref _nextSweepTicks, utcNow.AddMinutes(1).Ticks, next) != next) return;
+
+        foreach (var pair in Gates)
+        {
+            if (pair.Value.IdleLongerThan(utcNow, GateIdle))
+                Gates.TryRemove(pair);
+        }
     }
 
     private async Task IncrementCosmosAsync(string date, string field, DateTime utc)
@@ -164,18 +188,18 @@ public class FindSantaFunctions : FunctionBase
         }
     }
 
-    // Connection address is kept in memory for a few minutes to ignore rapid repeats.
-    // It is never written to Cosmos or returned to the admin page.
+    // The connection address is kept in memory only until it has been quiet for
+    // 10 minutes, then forgotten. It is never written to Cosmos or returned to the admin page.
     private static string ClientKey(HttpRequestData req)
     {
         var http = req.FunctionContext.GetHttpContext();
-        // On this host the worker's socket and X-Original-For are often 127.0.0.1.
-        // A public RemoteIpAddress or CLIENT-IP is the visitor. A caller-supplied
-        // X-Forwarded-For is ignored, because the first value can be spoofed.
+        // A public socket address is the visitor. Otherwise use the LAST
+        // X-Forwarded-For entry: Azure's front end appends the real client there,
+        // after anything the caller sent. CLIENT-IP and X-Original-For are not used,
+        // because nothing guarantees the platform overwrites a caller-supplied value.
         return FindSantaClient.Key(
             http?.Connection.RemoteIpAddress,
-            HeaderRaw(req, "CLIENT-IP"),
-            HeaderRaw(req, "X-Original-For"));
+            HeaderRaw(req, "X-Forwarded-For"));
     }
 
     private static string? HeaderRaw(HttpRequestData req, string name)
@@ -278,11 +302,10 @@ public static class FindSantaCounter
 // addresses are not visitors on this host, so they fall through to "unknown".
 public static class FindSantaClient
 {
-    public static string Key(IPAddress? remote, string? clientIp, string? originalFor)
+    public static string Key(IPAddress? remote, string? forwardedFor)
     {
         return FormatPublic(remote)
-            ?? FormatPublic(clientIp)
-            ?? FormatPublic(originalFor)
+            ?? FormatPublic(forwardedFor)
             ?? "unknown";
     }
 
@@ -339,21 +362,32 @@ public static class FindSantaClient
     }
 }
 
-// Per-connection limit. A short gap applies only to a repeat of the same event,
-// so catching Santa and finishing the game in the same moment both count.
+// Per-address limit over a 10-minute window. The caps are high on purpose:
+// a home, school, library or phone carrier can put many players behind one
+// address. The game page already ignores double clicks and repeat finds, so
+// there is no per-event "too soon" rule here.
 public sealed class FindSantaGate
 {
+    public const int MaxStarts = 150;
+    public const int MaxFound = 750;
+    public const int MaxCompletes = 150;
+
     private readonly Queue<Hit> _hits = new();
-    private readonly Dictionary<string, DateTime> _lastByEvent = new();
     private readonly object _lock = new();
+    private DateTime _lastSeen = DateTime.MinValue;
     private readonly record struct Hit(DateTime At, string Event);
+
+    public bool IdleLongerThan(DateTime utcNow, TimeSpan idle)
+    {
+        lock (_lock) return utcNow - _lastSeen > idle;
+    }
 
     public bool Allow(string ev, DateTime utcNow)
     {
         lock (_lock)
         {
+            _lastSeen = utcNow;
             DropOlderThan(utcNow, TimeSpan.FromMinutes(10));
-            if (_lastByEvent.TryGetValue(ev, out var last) && (utcNow - last).TotalSeconds < 2) return false;
 
             var starts = 0;
             var found = 0;
@@ -367,26 +401,24 @@ public sealed class FindSantaGate
 
             var ok = ev switch
             {
-                "start" => starts < 20,
-                "found" => found < 80,
-                "complete" => done < 20,
+                "start" => starts < MaxStarts,
+                "found" => found < MaxFound,
+                "complete" => done < MaxCompletes,
                 _ => false
             };
             if (!ok) return false;
             _hits.Enqueue(new Hit(utcNow, ev));
-            _lastByEvent[ev] = utcNow;
             return true;
         }
     }
 
-    // Used only when callers cannot be told apart. High on purpose so one
-    // missing address does not hide real plays.
-    public bool AllowFlood(DateTime utcNow)
+    // A simple "at most N a minute" cap, used for the cap shared by all callers.
+    public bool AllowFlood(DateTime utcNow, int perMinute)
     {
         lock (_lock)
         {
             DropOlderThan(utcNow, TimeSpan.FromMinutes(1));
-            if (_hits.Count >= 300) return false;
+            if (_hits.Count >= perMinute) return false;
             _hits.Enqueue(new Hit(utcNow, "flood"));
             return true;
         }

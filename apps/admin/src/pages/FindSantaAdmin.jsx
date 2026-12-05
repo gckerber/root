@@ -38,7 +38,7 @@ export default function FindSantaAdmin() {
       if (!res.ok) throw new Error(body.message || `Could not load counts (HTTP ${res.status})`)
       setData(body)
     } catch (err) {
-      setData(null)
+      // Keep the last counts on screen; the error shows above them.
       setError(err.message || 'Could not load counts')
       toast(err.message || 'Could not load counts', 'error')
     }
@@ -49,7 +49,7 @@ export default function FindSantaAdmin() {
 
   const totals = data?.totals || empty
   const today = data?.todayCounts || empty
-  const ready = !error && data
+  const ready = !!data
 
   return (
     <div className="max-w-3xl">
@@ -71,7 +71,7 @@ export default function FindSantaAdmin() {
         <div className="card p-4 mb-4 border-red-600/30 text-red-300 text-sm">{error}</div>
       )}
 
-      {!ready && !error && (
+      {!ready && !error && loading && (
         <p className="text-slate-500 text-sm">Loading counts…</p>
       )}
 
