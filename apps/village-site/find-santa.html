@@ -357,6 +357,37 @@ const game = {
   sound: true, compassTimer: 0, mapOpen: false, running: false
 };
 
+// Anonymous play counts for the village admin. Nothing about the player is sent.
+// The call is fire-and-forget: a failure, or a slow reply, never affects the game.
+const TRACK_URL = 'https://func-village-prod.azurewebsites.net/api/find-santa';
+const trackState = { startedAt: 0, found: {}, completed: false };
+function trackPlay(event) {
+  try {
+    const now = Date.now();
+    if (event === 'start') {
+      // Ignore a second start from the same page load in the next few seconds
+      // (double-clicks, or Play again mashed immediately).
+      if (now - trackState.startedAt < 15000) return;
+      trackState.startedAt = now;
+      trackState.found = {};
+      trackState.completed = false;
+    } else if (event === 'found') {
+      if (trackState.found[game.idx]) return;
+      trackState.found[game.idx] = true;
+    } else if (event === 'complete') {
+      if (trackState.completed) return;
+      trackState.completed = true;
+    } else return;
+    fetch(TRACK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event: event }),
+      keepalive: true,
+      mode: 'cors'
+    }).catch(function () {});
+  } catch (e) { /* the game keeps going */ }
+}
+
 // Put the Santa drawing everywhere it is used.
 const santaMarkup = $('santaSvg').innerHTML;
 $('santa').innerHTML = santaMarkup;
@@ -536,6 +567,7 @@ async function startGame() {
   tickTimer();
   showStop();
   update();
+  trackPlay('start');
 }
 
 function fmtTime(ms) {
@@ -694,6 +726,7 @@ $('santa').addEventListener('click', () => {
   $('nextBtn').textContent = last ? 'See how you did 🎉' : 'Hop in the sleigh to the next clue 🛷';
   $('foundScreen').hidden = false;
   $('nextBtn').focus();
+  trackPlay('found');
 });
 
 $('nextBtn').addEventListener('click', async () => {
@@ -738,6 +771,7 @@ function win() {
   $('winScreen').hidden = false;
   chime('found');
   $('againBtn').focus();
+  trackPlay('complete');
 }
 $('againBtn').addEventListener('click', startGame);
 

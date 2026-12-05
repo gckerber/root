@@ -18,6 +18,7 @@ import PDHeroAdmin from './pages/PDHeroAdmin'
 import FAQAdmin from './pages/FAQAdmin'
 import PDContactAdmin from './pages/PDContactAdmin'
 import PDLinksAdmin from './pages/PDLinksAdmin'
+import FindSantaAdmin from './pages/FindSantaAdmin'
 import Layout from './components/Layout'
 
 const VILLAGE = ['admin', 'village']
@@ -48,6 +49,7 @@ export default function App() {
               <Route path="ordinances"  element={<ProtectedRoute allowedRoles={VILLAGE}><OrdinancesAdmin /></ProtectedRoute>} />
               <Route path="calendar"    element={<ProtectedRoute allowedRoles={VILLAGE}><CalendarAdmin /></ProtectedRoute>} />
               <Route path="history"     element={<ProtectedRoute allowedRoles={VILLAGE}><HistoryAdmin /></ProtectedRoute>} />
+              <Route path="find-santa"  element={<ProtectedRoute allowedRoles={VILLAGE}><FindSantaAdmin /></ProtectedRoute>} />
               {/* Police routes */}
               <Route path="pd-officials" element={<ProtectedRoute allowedRoles={POLICE}><PDOfficialsAdmin /></ProtectedRoute>} />
               <Route path="pd-calendar"  element={<ProtectedRoute allowedRoles={POLICE}><PDCalendarAdmin /></ProtectedRoute>} />

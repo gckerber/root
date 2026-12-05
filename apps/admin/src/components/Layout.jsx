@@ -4,7 +4,7 @@ import { useAuth } from '../utils/context'
 import {
   LayoutDashboard, Image, Users, FileText, Megaphone, ClipboardList,
   BookOpen, Calendar, Camera, LogOut, Menu, X, ChevronRight,
-  Shield, Gavel, HelpCircle, Phone, Link2
+  Shield, Gavel, HelpCircle, Phone, Link2, Gift
 } from 'lucide-react'
 import { useState } from 'react'
 
@@ -18,6 +18,7 @@ const NAV = [
   { to: '/ordinances',  icon: BookOpen,        label: 'Ordinances',      color: 'text-orange-400',  desc: 'Village laws & PDFs', roles: ['admin', 'village'] },
   { to: '/calendar',    icon: Calendar,        label: 'Calendar',        color: 'text-pink-400',    desc: 'Events & meetings',   roles: ['admin', 'village'] },
   { to: '/history',     icon: Camera,          label: 'Fun Stuff & Polls',color: 'text-teal-400',   desc: 'Polls, history & gallery', roles: ['admin', 'village'] },
+  { to: '/find-santa',  icon: Gift,            label: 'Find Santa',      color: 'text-red-400',    desc: 'Holiday game counts', roles: ['admin', 'village'] },
 ]
 
 const PD_NAV = [
@@ -164,7 +165,7 @@ export default function Layout() {
       )}
 
       {/* Main content */}
-      <div className="flex-grow lg:ml-64 min-h-screen flex flex-col">
+      <div className="flex-grow lg:ml-64 min-h-screen min-w-0 flex flex-col">
         {/* Top bar */}
         <header className="sticky top-0 z-20 bg-slate-950/80 backdrop-blur-md border-b border-slate-800 px-6 py-4 flex items-center gap-4">
           <button
