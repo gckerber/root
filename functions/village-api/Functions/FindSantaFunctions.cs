@@ -104,17 +104,16 @@ public class FindSantaFunctions : FunctionBase
 
     private static bool Accept(string clientKey, string ev, DateTime utcNow)
     {
-        // Checked first, so a stream of made-up addresses can create at most
-        // GlobalPerMinute new gates a minute.
-        if (!Global.AllowFlood(utcNow, GlobalPerMinute)) return false;
-
         // No usable address (local tools, or a proxy that stripped it): the
-        // global cap above is the only limit, so real plays are not hidden.
-        if (clientKey == "unknown") return true;
+        // global cap is the only limit, so real plays are not hidden.
+        if (clientKey == "unknown") return Global.AllowFlood(utcNow, GlobalPerMinute);
 
+        // The visitor's own limit is checked first, so someone already over it
+        // cannot use up the shared allowance and crowd out other players.
         SweepIdleGates(utcNow);
         var gate = Gates.GetOrAdd(clientKey, _ => new FindSantaGate());
-        return gate.Allow(ev, utcNow);
+        if (!gate.Allow(ev, utcNow)) return false;
+        return Global.AllowFlood(utcNow, GlobalPerMinute);
     }
 
     // Forget an address once it has been quiet for GateIdle. Runs at most once a
