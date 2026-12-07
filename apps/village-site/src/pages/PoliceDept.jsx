@@ -3,6 +3,7 @@ import { useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api'
 import HeroCarousel from '../components/HeroCarousel'
+import { formatCourtTime, storedToWallClock } from '../utils/courtTime'
 
 const NAVY  = 'var(--c-primary)'
 const GOLD  = 'var(--c-accent)'
@@ -204,11 +205,11 @@ export default function PoliceDept() {
           </p>
           <div style={{ display: 'flex', gap: 0, borderTop: '1px solid rgba(255,255,255,.1)', paddingTop: '1.5rem', flexWrap: 'wrap' }}>
             {(courtDates.length ? courtDates : ['TBD', 'TBD', 'TBD']).map((d, i) => {
-              const { full, weekday } = typeof d === 'string' ? { full: 'To Be Scheduled', weekday: '' } : fmtCourtDate(d.date)
+              const { full, weekday } = typeof d === 'string' ? { full: 'To Be Scheduled', weekday: '' } : fmtCourtDate(storedToWallClock(d.date))
               return (
                 <div key={i} style={{ flex: 1, minWidth: '200px', borderRight: i < 2 ? '1px solid rgba(255,255,255,.1)' : 'none', paddingRight: i < 2 ? '3rem' : 0, paddingLeft: i > 0 ? '3rem' : 0 }}>
                   <p style={{ fontSize: '1.875rem', fontWeight: 900, color: '#fff', letterSpacing: '-.03em', lineHeight: 1.1, marginBottom: '.375rem' }}>{full}</p>
-                  <p style={{ fontSize: '.875rem', color: '#94a3b8' }}>{weekday ? `${weekday} · 6:00 PM · Village Hall` : 'Date TBD'}</p>
+                  <p style={{ fontSize: '.875rem', color: '#94a3b8' }}>{weekday ? `${weekday} · ${formatCourtTime(d.date)} · Village Hall` : 'Date TBD'}</p>
                 </div>
               )
             })}

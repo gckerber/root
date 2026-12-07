@@ -4,13 +4,18 @@ import { useState, useEffect } from 'react'
 import { Plus, Pencil, Trash2, Save, X, Gavel, Calendar } from 'lucide-react'
 import { useAuth, useToast } from '../utils/context'
 import { format, parseISO } from 'date-fns'
+import { formatCourtTime, storedToWallClock, wallClockToStored } from '../utils/courtTime'
 
 const PD_API = import.meta.env.VITE_PD_API_URL || 'https://func-village-prod.azurewebsites.net'
 
 function CourtForm({ item, onSave, onCancel }) {
   const toast = useToast()
-  const [form, setForm] = useState(item || {
-    date: '', location: 'Village Hall — Council Chambers', judge: 'Mayor Zack Allen', notes: '',
+  const [form, setForm] = useState(() => {
+    const base = item || {
+      date: '', location: 'Village Hall — Council Chambers', judge: 'Mayor Zack Allen', notes: '',
+    }
+    // The picker edits the public wall-clock time. Storage is one hour later.
+    return { ...base, date: base.date ? storedToWallClock(base.date) : '' }
   })
   const [saving, setSaving] = useState(false)
   const f = k => e => setForm(p => ({ ...p, [k]: e.target.value }))
@@ -89,9 +94,12 @@ export default function CourtAdmin() {
   async function handleSave(form) {
     const isEdit = !!form.id
     const url = isEdit ? `${PD_API}/api/pd-court-schedule?id=${form.id}` : `${PD_API}/api/pd-court-schedule`
+    const date = wallClockToStored(form.date)
     const payload = {
       ...form,
-      year: new Date(form.date).getFullYear(),
+      date,
+      // Year comes from the stored clock, which is what the partition key uses.
+      year: Number(date.slice(0, 4)),
     }
     const res = await fetch(url, {
       method: isEdit ? 'PUT' : 'POST',
@@ -110,7 +118,7 @@ export default function CourtAdmin() {
   }
 
   async function handleDelete(item) {
-    if (!confirm(`Delete court date on ${format(parseISO(item.date), 'MMM d, yyyy')}?`)) return
+    if (!confirm(`Delete court date on ${format(parseISO(storedToWallClock(item.date)), 'MMM d, yyyy')}?`)) return
     try {
       await fetch(`${PD_API}/api/pd-court-schedule?id=${item.id}&year=${item.year}`, {
         method: 'DELETE',
@@ -153,18 +161,18 @@ export default function CourtAdmin() {
             <div key={item.id} className="card p-4 flex items-center gap-4">
               <div className="w-12 h-12 bg-amber-600/20 rounded-xl flex flex-col items-center justify-center flex-shrink-0">
                 <span className="text-amber-400 text-xs font-bold leading-none">
-                  {format(parseISO(item.date), 'MMM')}
+                  {format(parseISO(storedToWallClock(item.date)), 'MMM')}
                 </span>
                 <span className="text-white font-bold text-lg leading-none">
-                  {format(parseISO(item.date), 'd')}
+                  {format(parseISO(storedToWallClock(item.date)), 'd')}
                 </span>
               </div>
               <div className="flex-grow min-w-0">
                 <div className="text-white font-medium">
-                  {format(parseISO(item.date), 'EEEE, MMMM d, yyyy')}
+                  {format(parseISO(storedToWallClock(item.date)), 'EEEE, MMMM d, yyyy')}
                 </div>
                 <div className="text-slate-500 text-xs mt-0.5 flex items-center gap-3 flex-wrap">
-                  <span>{format(parseISO(item.date), 'h:mm a')}</span>
+                  <span>{formatCourtTime(item.date)}</span>
                   <span>{item.location}</span>
                   {item.judge && <span>· {item.judge}</span>}
                 </div>
