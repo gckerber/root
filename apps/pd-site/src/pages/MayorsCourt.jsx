@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import { Gavel, Calendar, Clock, MapPin, ChevronDown, ChevronUp, CheckCircle, AlertCircle, FileText, Phone } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import axios from 'axios'
+import { formatCourtTime, storedToWallClock } from '../utils/courtTime'
 
 const API = import.meta.env.VITE_API_BASE_URL || 'https://func-village-prod.azurewebsites.net'
 
@@ -94,7 +95,7 @@ export default function MayorsCourt() {
         ) : (
           <div className="grid sm:grid-cols-3 gap-4">
             {nextThree.map((d) => {
-              const date = parseISO(d.date)
+              const date = parseISO(storedToWallClock(d.date))
               return (
                 <div key={d.id} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
                   <div className="text-xs font-bold text-amber-600 uppercase tracking-widest mb-1">
@@ -106,7 +107,7 @@ export default function MayorsCourt() {
                   <div className="text-slate-500 text-sm font-medium">{format(date, 'MMMM yyyy')}</div>
                   <div className="mt-3 pt-3 border-t border-slate-100 space-y-1">
                     <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                      <Clock size={12} /> {format(date, 'h:mm a')}
+                      <Clock size={12} /> {formatCourtTime(d.date)}
                     </div>
                     <div className="flex items-center gap-1.5 text-xs text-slate-500">
                       <MapPin size={12} /> {d.location}
