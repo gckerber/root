@@ -385,6 +385,7 @@ export default function Home() {
           { to: '/minutes',    label: 'Records',       title: 'Council Minutes' },
           { to: '/police',     label: 'Public Safety', title: 'Police Dept' },
           { to: '/ordinances', label: 'Legal',         title: 'Ordinances' },
+          { to: '/resolutions', label: 'Legal',       title: 'Resolutions' },
           { to: '/officials',  label: 'Government',    title: 'Village Officials' },
           { to: '/fun-stuff',  label: 'About',         title: 'Fun Stuff & History' },
         ].map((item, i, arr) => (

@@ -1,5 +1,5 @@
 // apps/village-site/src/pages/OrdinancesPage.jsx
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import axios from 'axios'
 
@@ -13,6 +13,7 @@ const TABS = [
   { id: 'traffic',   label: 'Traffic' },
   { id: 'police',    label: 'Police' },
   { id: 'utilities', label: 'Utilities' },
+  { id: 'resolution', label: 'Resolutions' },
 ]
 
 const BADGE = {
@@ -22,6 +23,7 @@ const BADGE = {
   utilities: 'bg-[#fefce8] text-[#854d0e]',
   traffic:   'bg-[#fff7ed] text-[#9a3412]',
   general:   'bg-[#f1f5f9] text-[#475569]',
+  resolution: 'bg-[#ecfdf5] text-[#065f46]',
 }
 
 const LABEL_STYLE = {
@@ -143,10 +145,14 @@ function DocumentRow({ item, index }) {
   )
 }
 
-export default function OrdinancesPage() {
-  const [cat, setCat] = useState('all')
+export default function OrdinancesPage({ initialCategory = 'all' }) {
+  const [cat, setCat] = useState(initialCategory)
   const [year, setYear] = useState('all')
   const [search, setSearch] = useState('')
+
+  useEffect(() => {
+    setCat(initialCategory)
+  }, [initialCategory])
 
   const { data: ordinances, isLoading } = useQuery({
     queryKey: ['ordinances'],

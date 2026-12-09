@@ -36,6 +36,7 @@ export default function App() {
                 <Route path="/officials" element={<Officials />} />
                 <Route path="/police" element={<PoliceDept />} />
                 <Route path="/ordinances" element={<OrdinancesPage />} />
+                <Route path="/resolutions" element={<OrdinancesPage initialCategory="resolution" />} />
                 <Route path="/fun-stuff" element={<History />} />
                 <Route path="/survey" element={<Survey />} />
 

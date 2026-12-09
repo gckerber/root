@@ -11,6 +11,7 @@ const pageLinks = [
   { to: '/officials',  label: 'Officials' },
   { to: '/police',     label: 'Police Dept.' },
   { to: '/ordinances', label: 'Ordinances' },
+  { to: '/resolutions', label: 'Resolutions' },
   { to: '/fun-stuff',  label: 'Fun Stuff' },
 ]
 
