@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using SaintLouisvilleApi.Models;
 using SaintLouisvilleApi.Services;
 using System.Net;
+using System.Text.Json;
 
 namespace SaintLouisvilleApi.Functions;
 
@@ -254,7 +255,7 @@ public class OrdinancesFunctions : FunctionBase
 {
     private readonly CosmosService _cosmos;
     private const string Container = "ordinances";
-    private static readonly string[] ValidCategories = ["zoning", "general", "traffic", "utilities", "police", "budget"];
+    private static readonly string[] ValidCategories = ["zoning", "general", "traffic", "utilities", "police", "budget", "resolution"];
 
     public OrdinancesFunctions(CosmosService cosmos, ILogger<OrdinancesFunctions> logger)
         : base(logger) => _cosmos = cosmos;
@@ -301,7 +302,27 @@ public class OrdinancesFunctions : FunctionBase
         if (!IsAdmin(req)) return await ErrorJson(req, HttpStatusCode.Unauthorized, "Unauthorized");
         if (!_cosmos.IsAvailable) return await ErrorJson(req, HttpStatusCode.ServiceUnavailable, "Database not available");
 
-        var body = await ReadBodyAsync<Ordinance>(req);
+        Ordinance? body = null;
+        string? adopted = null;
+        try
+        {
+            using var reader = new StreamReader(req.Body);
+            var raw = await reader.ReadToEndAsync();
+            if (!string.IsNullOrWhiteSpace(raw))
+            {
+                body = JsonSerializer.Deserialize<Ordinance>(raw, new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                });
+                using var doc = JsonDocument.Parse(raw);
+                adopted = FirstJsonString(doc.RootElement, "createdAt", "adoptedDate", "adopted");
+            }
+        }
+        catch
+        {
+            body = null;
+        }
+
         if (body == null || string.IsNullOrWhiteSpace(body.Number) ||
             string.IsNullOrWhiteSpace(body.Title) || string.IsNullOrWhiteSpace(body.Category))
             return await ErrorJson(req, HttpStatusCode.BadRequest, "number, title, and category are required");
@@ -315,7 +336,7 @@ public class OrdinancesFunctions : FunctionBase
             Summary = body.Summary?.Trim(),
             FileUrl = body.FileUrl?.Trim(),
             Year = body.Year > 0 ? body.Year : DateTime.UtcNow.Year,
-            CreatedAt = DateTime.UtcNow.ToString("o")
+            CreatedAt = !string.IsNullOrWhiteSpace(adopted) ? adopted : DateTime.UtcNow.ToString("o")
         };
 
         var created = await _cosmos.CreateAsync(Container, item, new PartitionKey(item.Category));
@@ -391,5 +412,23 @@ public class OrdinancesFunctions : FunctionBase
 
         await _cosmos.DeleteAsync(Container, id, new PartitionKey(category));
         return await OkJson(req, new { success = true });
+    }
+
+    // createdAt is the adopted date. Also accept adoptedDate or adopted when that is what the caller sent.
+    private static string? FirstJsonString(JsonElement root, params string[] names)
+    {
+        if (root.ValueKind != JsonValueKind.Object) return null;
+        foreach (var name in names)
+        {
+            foreach (var prop in root.EnumerateObject())
+            {
+                if (!prop.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) continue;
+                if (prop.Value.ValueKind != JsonValueKind.String) break;
+                var value = prop.Value.GetString()?.Trim();
+                if (!string.IsNullOrEmpty(value)) return value;
+                break;
+            }
+        }
+        return null;
     }
 }
