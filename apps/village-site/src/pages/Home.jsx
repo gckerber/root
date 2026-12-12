@@ -10,6 +10,7 @@ import { useSeason } from '../theme/ThemeProvider'
 import { HeroScene } from '../theme/SeasonDecor'
 import { seasonEndDate } from '../theme/seasons'
 import BulletinBoard from '../components/BulletinBoard'
+import ParkFeedback from '../components/ParkFeedback'
 import { SurveyPromo } from '../survey/SurveyBanner'
 import { activeNotices } from '../utils/bulletin'
 import { FIND_SANTA_URL, isSantaSeason } from '../utils/findSanta'
@@ -299,6 +300,8 @@ export default function Home() {
           </div>
         </div>
       </HeroCarousel>
+
+      <ParkFeedback />
 
       <SurveyPromo />
 
