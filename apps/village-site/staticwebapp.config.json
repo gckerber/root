@@ -18,6 +18,12 @@
       }
     },
     {
+      "route": "/documents/*",
+      "headers": {
+        "Cache-Control": "public, max-age=86400"
+      }
+    },
+    {
       "route": "/*",
       "serve": "/index.html",
       "statusCode": 200
@@ -25,7 +31,7 @@
   ],
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/images/*.{png,jpg,gif,ico}", "/*.{css,scss,js}", "/api/*"]
+    "exclude": ["/images/*.{png,jpg,gif,ico}", "/*.{css,scss,js}", "/api/*", "/documents/*"]
   },
   "responseOverrides": {
     "404": {
@@ -42,6 +48,8 @@
     "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.blob.core.windows.net; connect-src 'self' https://*.azurestaticapps.net https://*.azurewebsites.net https://*.azure-api.net"
   },
   "mimeTypes": {
-    ".json": "text/json"
+    ".json": "text/json",
+    ".pdf": "application/pdf",
+    ".webp": "image/webp"
   }
 }
