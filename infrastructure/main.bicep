@@ -61,7 +61,14 @@ module keyVault 'modules/keyVault.bicep' = {
   }
 }
 
-module communication 'modules/communication.bicep' = {
+// The email service (Azure Communication Services) cannot be moved between
+// subscriptions, so it stayed in the original subscription (ebfb9ff5-...) when
+// the rest of the site moved to SaintLouisvilleWebsite in Dec 2026. The Function
+// App uses it through its COMMUNICATION_CONNECTION_STRING app setting. Leave this
+// off unless the email service is rebuilt in this subscription.
+param deployCommunication bool = false
+
+module communication 'modules/communication.bicep' = if (deployCommunication) {
   name: 'communication'
   scope: rg
   params: {
