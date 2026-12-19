@@ -7,6 +7,7 @@ const pageLinks = [
   { to: '/',           label: 'Home' },
   { to: '/#notices',   label: 'Notices' },
   { to: '/#happening', label: 'Events' },
+  { to: '/#park-feedback', label: 'Park Feedback' },
   { to: '/minutes',    label: 'Council Minutes' },
   { to: '/officials',  label: 'Officials' },
   { to: '/police',     label: 'Police Dept.' },
