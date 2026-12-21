@@ -1,0 +1,32 @@
+{
+  "_comment": "DRAFT grounding index for Georgie. Generated from apps/village-site/src/App.jsx, Navbar.jsx, Footer.jsx and Home.jsx on main (2026-12-08). Links are served by id; the model never writes URLs. Replace SITE_ORIGIN at build time (see ARCHITECTURE.md open question 1).",
+  "origin": "SITE_ORIGIN",
+  "pages": [
+    {"id": "home", "path": "/", "title": "Home", "summary": "Village home page: hero, community notices, upcoming events, contact block.", "keywords": ["home", "welcome", "village", "news"]},
+    {"id": "notices", "path": "/#notices", "title": "Community Notices", "summary": "Bulletin board with current village notices and announcements.", "keywords": ["notice", "bulletin", "announcement", "alert", "news"]},
+    {"id": "events", "path": "/#happening", "title": "Events & Calendar", "summary": "Upcoming village events and seasonal activities, with past events.", "keywords": ["event", "calendar", "festival", "parade", "what's happening", "things to do"]},
+    {"id": "contact", "path": "/#contact", "title": "Contact the Village", "summary": "Village Hall address, phone and email.", "keywords": ["contact", "phone", "address", "email", "hours", "village hall", "clerk"]},
+    {"id": "minutes", "path": "/minutes", "title": "Council Minutes & Records", "summary": "Upcoming council meetings, approved minutes (downloadable files, some with full transcripts), searchable by year and keyword.", "keywords": ["minutes", "council", "meeting", "agenda", "records", "transcript", "vote"]},
+    {"id": "officials", "path": "/officials", "title": "Village Officials", "summary": "Mayor, council members and department contacts with titles, committees and contact details.", "keywords": ["mayor", "council", "official", "clerk", "fiscal officer", "committee", "who to call"]},
+    {"id": "police", "path": "/police", "title": "Police Department", "summary": "Police department page: contact, hours, FAQ, links and Mayor's Court information.", "keywords": ["police", "pd", "non-emergency", "report", "mayor's court", "citation", "fine", "court date"]},
+    {"id": "ordinances", "path": "/ordinances", "title": "Ordinances", "summary": "Village ordinances by category (zoning, general, traffic, utilities, police, budget) with plain-language summaries and downloads.", "keywords": ["ordinance", "law", "zoning", "traffic", "utilities", "budget", "rules", "permit", "fence", "parking"]},
+    {"id": "fun-stuff", "path": "/fun-stuff", "title": "Fun Stuff & Village History", "summary": "Village history, photos and games.", "keywords": ["history", "photos", "fun", "game", "about"]},
+    {"id": "survey", "path": "/survey", "title": "Community Survey", "summary": "Resident survey. Only live while a survey is open.", "keywords": ["survey", "poll", "feedback", "vote"], "conditional": "isSurveyOpen()"},
+    {"id": "find-santa", "path": "/find-santa", "title": "Find Santa in Saint Louisville", "summary": "Holiday Street View game. Seasonal.", "keywords": ["santa", "game", "christmas", "holiday"], "conditional": "isSantaSeason()"}
+  ],
+  "external_allowlist": [
+    {"id": "pay-water-bill", "url": "https://pay.bridgepayment.com/82ee67f6-5a8f-4f89-810d-8fd686a7c235/Independent.aspx", "title": "Pay Water Bill (Bridge Payment)", "summary": "Online water bill payment. Opens the payment processor.", "keywords": ["pay", "water bill", "payment", "utility"], "note": "Exact URL from Navbar.jsx PAY_URL. Georgie only links; it never handles payments or account numbers."},
+    {"id": "water-portal", "url": "TBD", "title": "Water Payment Portal", "summary": "Water account lookup and payment portal (apps/water-portal).", "keywords": ["water", "account", "portal"], "note": "Production hostname not in repo; George to confirm."},
+    {"id": "pd-site", "url": "TBD", "title": "Police Department site: Mayor's Court / Pay a Fine", "summary": "Separate PD site with /mayors-court and /pay-fine.", "keywords": ["pay fine", "mayor's court", "citation"], "note": "Production hostname not in repo; George to confirm."}
+  ],
+  "facts": {
+    "emergency": "911",
+    "village_hall_address": "1 School St., P.O. Box 149, Saint Louisville, OH 43071",
+    "village_phone": "(740) 745-3401",
+    "village_email": "info@saintlouisvilleohio.gov",
+    "police_non_emergency": "(740) 568-7800",
+    "police_email": "pd@saintlouisvilleohio.gov",
+    "water_email": "water@saintlouisvilleohio.gov",
+    "_note": "Two different village phone numbers appear in the repo ((740) 745-3401 in Footer/Home, (740) 568-7800 in PD site and water portal). Confirm which is which before launch."
+  }
+}
