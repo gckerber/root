@@ -11,9 +11,18 @@ export const isActive = (item, today = localISO()) =>
 
 const rank = (i) => (i.category === 'urgent' ? 2 : i.pinned ? 1 : 0)
 
+const noticeText = (item) => `${item?.title || ''} ${item?.body || ''}`
+
+const isLiftedBoilNotice = (item) =>
+  /boil/i.test(noticeText(item)) && /lifted|over|ended|rescinded/i.test(noticeText(item))
+
+// Hide a boil advisory that still says it is in effect, so the board does not contradict the lifted notice.
+const isActiveBoilAlert = (item) =>
+  /boil/i.test(noticeText(item)) && !isLiftedBoilNotice(item)
+
 export function activeNotices(items, today = localISO()) {
   return (items || [])
-    .filter((i) => isActive(i, today))
+    .filter((i) => isActive(i, today) && !isActiveBoilAlert(i))
     .sort((a, b) => rank(b) - rank(a) || String(b.date).localeCompare(String(a.date)))
     .slice(0, MAX_NOTICES)
 }

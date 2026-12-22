@@ -32,6 +32,11 @@ public static class DemoData
 
     public static List<Bulletin> Bulletins =>
     [
+        new() { Id = "b0", Category = "notice", Pinned = true,
+            Date = "2026-12-22T12:00:00.0000000Z",
+            Title = "Boil Water Advisory Lifted",
+            Body = "The boil water advisory for the Village of Saint Louisville has been lifted as of December 22, 2026. Tap water is safe to use and drink normally again.",
+            ExpiresAt = "2026-12-29" },
         new() { Id = "b1", Category = "urgent", Pinned = true,
             Date = DateTime.UtcNow.AddDays(-1).ToString("o"),
             Title = "Welcome to the New Village Website!",
